@@ -163,6 +163,10 @@ const callNikkiOverridePreview = rpc.declare({
 const callNikkiCoreStatus = rpc.declare({
     object: 'luci.nikki-rs', method: 'core_status', expect: { '': {} }
 });
+
+const callNikkiServiceStatus = rpc.declare({
+    object: 'luci.nikki-rs', method: 'service_status', expect: { '': {} }
+});
 const callNikkiCoreUpdate = rpc.declare({
     object: 'luci.nikki-rs', method: 'core_update', params: ['variant', 'tag'], expect: { '': {} }
 });
@@ -267,9 +271,17 @@ return baseclass.extend({
     listConfigBackups: function (path) { return callNikkiConfigBackups(path); },
     restoreConfig: function (path, backup) { return callNikkiRestoreConfig(path, backup); },
 
+    serviceStatus: function () {
+        return L.resolveDefault(callNikkiServiceStatus(), { running: false });
+    },
+
     status: async function () {
-        const res = await callRCList('nikki-rs');
-        return (res && res['nikki-rs']) ? res['nikki-rs'].running : false;
+        const res = await L.resolveDefault(callNikkiServiceStatus(), null);
+        if (res && typeof res.running === 'boolean')
+            return res.running;
+
+        const rcRes = await L.resolveDefault(callRCList('nikki-rs'), null);
+        return !!(rcRes && rcRes['nikki-rs'] && rcRes['nikki-rs'].running);
     },
 
     reload: function () {

@@ -2866,3 +2866,35 @@ msgstr ""
 
 msgid "Update log"
 msgstr ""
+
+#: luci-app-nikki-rs/htdocs/luci-static/resources/view/nikki-rs/dashboard.js
+msgid "Clash Dashboard"
+msgstr ""
+
+#: luci-app-nikki-rs/htdocs/luci-static/resources/view/nikki-rs/dashboard.js
+msgid "Embedded clash-rs dashboard: live traffic, connections and logs served directly by the core API. "
+msgstr ""
+
+#: luci-app-nikki-rs/htdocs/luci-static/resources/view/nikki-rs/dashboard.js
+msgid "Open in a new tab"
+msgstr ""
+
+#: luci-app-nikki-rs/htdocs/luci-static/resources/view/nikki-rs/dashboard.js
+msgid "The clash-rs core is not running. Start it under App Config to use the dashboard."
+msgstr ""
+
+#: luci-app-nikki-rs/htdocs/luci-static/resources/view/nikki-rs/dashboard.js
+msgid "No external-controller is configured. Enable the clash API (API Listen) in the Mixin settings to use the dashboard."
+msgstr ""
+
+#: luci-app-nikki-rs/htdocs/luci-static/resources/view/nikki-rs/dashboard.js
+msgid "Could not parse the API listen address (%s)."
+msgstr ""
+
+#: luci-app-nikki-rs/htdocs/luci-static/resources/view/nikki-rs/app.js
+msgid "Open Clash Dashboard"
+msgstr ""
+
+#: luci-app-nikki-rs/htdocs/luci-static/resources/view/nikki-rs/app.js
+msgid "Opens the clash-rs embedded web dashboard (traffic, connections, logs)."
+msgstr ""

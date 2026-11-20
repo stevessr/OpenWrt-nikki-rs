@@ -293,6 +293,57 @@ const methods = {
 			return { app: app, core: core };
 		}
 	},
+	service_status: {
+		call: function() {
+			let running = false;
+			let pid = null;
+			let source = 'none';
+
+			/* Primary: procd service list (independent of rc metadata). */
+			const svc = popen("ubus call service list '{\"name\":\"nikki-rs\"}' 2>/dev/null");
+			if (svc) {
+				const raw = svc.read('all');
+				svc.close();
+				try {
+					const data = json(raw);
+					const instances = data?.['nikki-rs']?.instances ?? {};
+					for (let key in instances) {
+						const inst = instances[key];
+						if (inst?.running === true) {
+							running = true;
+							pid = (inst.pid != null) ? `${inst.pid}` : null;
+							source = 'procd';
+						}
+					}
+				} catch (e) {
+					/* Fall through to process check. */
+				}
+			}
+
+			/* Fallback: process table, covers procd metadata loss. */
+			if (!running) {
+				const pf = popen('pidof clash-rs 2>/dev/null');
+				if (pf) {
+					const out = trim(pf.read('all'));
+					pf.close();
+					if (out != '') {
+						running = true;
+						pid = out;
+						source = 'pidof';
+					}
+				}
+			}
+
+			let enabled = false;
+			const uc = popen('uci -q get nikki-rs.config.enabled 2>/dev/null');
+			if (uc) {
+				enabled = trim(uc.read('all')) == '1';
+				uc.close();
+			}
+
+			return { running: running, pid: pid, enabled: enabled, source: source };
+		}
+	},
 	profile: {
 		args: { defaults: {} },
 		call: function(req) {

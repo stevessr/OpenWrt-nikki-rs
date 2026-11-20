@@ -6,14 +6,20 @@
 'require tools.nikki-rs as nikki';
 'require tools.nikki-cron as cron';
 
-function renderStatus(running) {
-    return updateStatus(E('input', { id: 'core_status', style: 'border: unset; font-style: italic; font-weight: bold;', readonly: '' }), running);
+function renderStatus(status) {
+    return updateStatus(E('input', { id: 'core_status', style: 'border: unset; font-style: italic; font-weight: bold;', readonly: '' }), status);
 }
 
-function updateStatus(element, running) {
+function updateStatus(element, status) {
     if (element) {
+        const running = status === true || (status && status.running === true);
         element.style.color = running ? 'green' : 'red';
-        element.value = running ? _('Running') : _('Not Running');
+        if (running && status && status.pid)
+            element.value = _('Running') + ' (PID ' + status.pid + ')';
+        else if (running)
+            element.value = _('Running');
+        else
+            element.value = _('Not Running');
     }
     return element;
 }
@@ -23,7 +29,7 @@ return view.extend({
         return Promise.all([
             uci.load('nikki-rs'),
             nikki.version(),
-            nikki.status(),
+            nikki.serviceStatus(),
             nikki.listProfiles()
         ]);
     },
@@ -60,8 +66,8 @@ return view.extend({
             return renderStatus(running);
         };
         poll.add(function () {
-            return L.resolveDefault(nikki.status()).then(function (running) {
-                updateStatus(document.getElementById('core_status'), running);
+            return nikki.serviceStatus().then(function (status) {
+                updateStatus(document.getElementById('core_status'), status);
             });
         });
 
@@ -89,7 +95,8 @@ return view.extend({
         }
 
         o = s.option(form.Button, 'open_dashboard');
-        o.inputtitle = _('Open Dashboard');
+        o.inputtitle = _('Open Clash Dashboard');
+        o.description = _('Opens the clash-rs embedded web dashboard (traffic, connections, logs).');
         o.onclick = function () {
             return nikki.openDashboard();
         };

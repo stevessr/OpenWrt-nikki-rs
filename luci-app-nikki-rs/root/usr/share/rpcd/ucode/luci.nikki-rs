@@ -801,12 +801,41 @@ const methods = {
         }
     },
     core_update: {
-        args: { variant: 'variant', tag: 'tag' },
+        args: { variant: 'variant', tag: 'tag', repo: 'repo' },
         call: function(req) {
             const variant = req.args?.variant ?? 'minimal';
             const tag = req.args?.tag ?? 'latest';
+            const repo = req.args?.repo ?? '';
             if (variant != 'minimal' && variant != 'standard') return { success: false };
-            return { success: system(['/etc/nikki-rs/scripts/core-manager.sh', 'start-update', variant, tag]) == 0 };
+            if (match(tag, /^(latest|v[A-Za-z0-9._-]+)$/) == null) return { success: false };
+            if (length(repo) > 0 && match(repo, /^[A-Za-z0-9._-]+\/[A-Za-z0-9._-]+$/) == null)
+                return { success: false };
+            return { success: system(['/etc/nikki-rs/scripts/core-manager.sh', 'start-update', variant, tag, repo]) == 0 };
+        }
+    },
+    core_check_update: {
+        args: { variant: 'variant', repo: 'repo' },
+        call: function(req) {
+            const variant = req.args?.variant ?? 'minimal';
+            const repo = req.args?.repo ?? '';
+            if (variant != 'minimal' && variant != 'standard')
+                return { success: false, error: 'Invalid core variant' };
+            if (length(repo) > 0 && match(repo, /^[A-Za-z0-9._-]+\/[A-Za-z0-9._-]+$/) == null)
+                return { success: false, error: 'Invalid repository' };
+            const proc = popen('/etc/nikki-rs/scripts/core-manager.sh check-version ' + variant + " '" + repo + "' 2>&1");
+            if (!proc) return { success: false, error: 'Cannot run core-manager' };
+            const raw = proc.read('all') || '';
+            proc.close();
+            const result = { raw: raw };
+            const lines = split(raw, '\n');
+            for (let i = 0; i < length(lines); i++) {
+                const kv = match(lines[i], /^([A-Za-z_][A-Za-z0-9_-]*)=(.*)$/);
+                if (kv) result[kv[1]] = kv[2];
+                else if (match(lines[i], /^ERROR: /) != null)
+                    result.error = replace(lines[i], /^ERROR: /, '');
+            }
+            result.success = (result.update_available != null);
+            return result;
         }
     },
     core_rollback: {

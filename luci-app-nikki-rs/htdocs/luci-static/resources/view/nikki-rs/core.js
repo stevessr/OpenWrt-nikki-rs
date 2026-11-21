@@ -87,6 +87,11 @@ return view.extend({
         o.value('minimal', _('Minimal (low memory)'));
         o.value('standard', _('Standard (more protocols)'));
         o.default = 'minimal'; o.rmempty = false;
+        o = s.option(form.ListValue, 'repo', _('Core Repository'));
+        o.value('stevessr/openwrt-nikki-rs', _('stevessr fork (default)'));
+        o.value('CHKayanami/clash-rs', _('Upstream (CHKayanami)'));
+        o.default = 'stevessr/openwrt-nikki-rs'; o.rmempty = false;
+        o.description = _('Update and check follow the selected repository. The stevessr fork serves the core from its nightly install archive; the upstream repo serves standalone core tarballs.');
         o = s.option(form.Value, 'tag', _('Release Tag'));
         o.default = 'latest'; o.rmempty = false;
         o.validate = function (_, value) {
@@ -98,15 +103,16 @@ return view.extend({
         o = s.option(form.Value, 'cron', _('Update Schedule (cron)'));
         o.default = '15 4 * * 0'; o.validate = cron.validate;
         o.depends('auto_update', '1'); o.rmempty = false;
-        const start = function (rollback) {
+        const start = function (rollback, tagOverride) {
             busy(true);
             feedback.textContent = _('Starting core operation…');
             const variant = m.lookupOption('variant', 'core_update')[0].formvalue('core_update') || 'minimal';
-            const tag = m.lookupOption('tag', 'core_update')[0].formvalue('core_update') || 'latest';
+            const repo = m.lookupOption('repo', 'core_update')[0].formvalue('core_update') || '';
+            const tag = tagOverride || (m.lookupOption('tag', 'core_update')[0].formvalue('core_update') || 'latest');
             if (!/^(latest|v[A-Za-z0-9._-]+)$/.test(tag)) {
                 busy(false); feedback.textContent = _('Invalid release tag'); return;
             }
-            return (rollback ? nikki.coreRollback() : nikki.coreUpdate(variant, tag)).then(function (result) {
+            return (rollback ? nikki.coreRollback() : nikki.coreUpdate(variant, tag, repo)).then(function (result) {
                 if (!result.success) {
                     busy(false);
                     feedback.textContent = result.error || _('Could not start core operation. Another operation may be running.');
@@ -114,15 +120,47 @@ return view.extend({
                 return refresh();
             }).catch(function (error) { busy(false); feedback.textContent = String(error); });
         };
+        const check = E('button', {'class':'btn cbi-button-action','type':'button','click':function () {
+            busy(true);
+            feedback.textContent = _('Checking for updates…');
+            const variant = m.lookupOption('variant', 'core_update')[0].formvalue('core_update') || 'minimal';
+            const repo = m.lookupOption('repo', 'core_update')[0].formvalue('core_update') || '';
+            return nikki.coreCheckUpdate(variant, repo).then(function (result) {
+                busy(false);
+                if (!result.success) {
+                    feedback.textContent = result.error || _('Update check failed');
+                    return;
+                }
+                const cur = result.installed_tag || '-';
+                const latest = result.latest_tag || '-';
+                if (result.update_available === '1') {
+                    feedback.textContent = _('Update available') + ': ' + latest + ' (' + _('current') + ' ' + cur + ')';
+                    const body = [
+                        E('p', {}, _('Repository') + ': ' + (result.repo || repo)),
+                        E('p', {}, _('Current version') + ': ' + cur + ' · ' + _('Latest release') + ': ' + latest)
+                    ];
+                    if (result.asset_available !== '1')
+                        body.push(E('p', { 'class': 'alert-message warning' },
+                            _('This release has no prebuilt asset for the selected variant and architecture.')));
+                    body.push(E('div', { 'class': 'right' }, [
+                        E('button', { 'type': 'button', 'class': 'btn cbi-button-positive', 'click': function () { ui.hideModal(); start(false, latest); } }, _('Install %s').format(latest)),
+                        E('button', { 'type': 'button', 'class': 'btn', 'click': ui.hideModal }, _('Close'))
+                    ]));
+                    ui.showModal(_('Update check'), body);
+                } else {
+                    feedback.textContent = _('Already up to date') + ' (' + cur + ')';
+                }
+            }).catch(function (error) { busy(false); feedback.textContent = String(error); });
+        }}, _('Check for updates'));
         const update = E('button', {'class':'btn cbi-button-positive','type':'button','click':function () { return start(false); }}, _('Install / Update Core'));
         const rollback = E('button', {'class':'btn cbi-button-negative','type':'button','click':function () { return start(true); }}, _('Rollback Core'));
         const reload = E('button', {'class':'btn','type':'button','click':refresh}, _('Refresh status'));
-        buttons.push(update, rollback); busy(running);
+        buttons.push(update, rollback, check); busy(running);
         poll.add(refresh, 3);
         return m.render().then(function (node) {
             node.appendChild(E('section', {'class':'cbi-section'}, [
                 E('h3', {}, _('Current Core')), status,
-                E('div', {style:'display:flex;gap:.6em;flex-wrap:wrap'}, [update, rollback, reload]),
+                E('div', {style:'display:flex;gap:.6em;flex-wrap:wrap'}, [update, rollback, check, reload]),
                 feedback, E('h3', {}, _('Update log')), log
             ]));
             return node;

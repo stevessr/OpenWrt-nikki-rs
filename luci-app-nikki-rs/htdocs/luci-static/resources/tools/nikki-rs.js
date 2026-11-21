@@ -167,8 +167,12 @@ const callNikkiCoreStatus = rpc.declare({
 const callNikkiServiceStatus = rpc.declare({
     object: 'luci.nikki-rs', method: 'service_status', expect: { '': {} }
 });
+const callNikkiCoreCheckUpdate = rpc.declare({
+    object: 'luci.nikki-rs', method: 'core_check_update', params: ['variant', 'repo'], expect: { '': {} }
+});
+
 const callNikkiCoreUpdate = rpc.declare({
-    object: 'luci.nikki-rs', method: 'core_update', params: ['variant', 'tag'], expect: { '': {} }
+    object: 'luci.nikki-rs', method: 'core_update', params: ['variant', 'tag', 'repo'], expect: { '': {} }
 });
 const callNikkiCoreRollback = rpc.declare({
     object: 'luci.nikki-rs', method: 'core_rollback', expect: { '': {} }
@@ -261,7 +265,8 @@ return baseclass.extend({
     overrideInspect: function (module, content) { return callNikkiOverrideInspect(module, content); },
     overridePreview: function (module, content) { return callNikkiOverridePreview(module, content); },
     coreStatus: function () { return callNikkiCoreStatus(); },
-    coreUpdate: function (variant, tag) { return callNikkiCoreUpdate(variant, tag); },
+    coreUpdate: function (variant, tag, repo) { return callNikkiCoreUpdate(variant, tag, repo); },
+    coreCheckUpdate: function (variant, repo) { return callNikkiCoreCheckUpdate(variant, repo); },
     coreRollback: function () { return callNikkiCoreRollback(); },
     validateConfig: function (path, content) { return callNikkiValidateConfig(path, content); },
     editorDiff: function (path, content) { return callNikkiEditorDiff(path, content); },

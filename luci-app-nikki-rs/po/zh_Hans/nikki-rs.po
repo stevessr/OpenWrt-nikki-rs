@@ -3259,3 +3259,67 @@ msgstr "说明与示例"
 #: luci-app-nikki-rs/htdocs/luci-static/resources/view/nikki-rs/overrides.js
 msgid "示例(可直接粘贴到编辑器后按需修改):"
 msgstr "示例（可直接粘贴到编辑器后按需修改）："
+
+#: luci-app-nikki-rs/htdocs/luci-static/resources/view/nikki-rs/core.js
+msgid "Core Repository"
+msgstr "内核仓库"
+
+#: luci-app-nikki-rs/htdocs/luci-static/resources/view/nikki-rs/core.js
+msgid "stevessr fork (default)"
+msgstr "stevessr fork（默认）"
+
+#: luci-app-nikki-rs/htdocs/luci-static/resources/view/nikki-rs/core.js
+msgid "Upstream (CHKayanami)"
+msgstr "上游（CHKayanami）"
+
+#: luci-app-nikki-rs/htdocs/luci-static/resources/view/nikki-rs/core.js
+msgid "Update, check and scheduled updates follow the selected repository. It must publish release assets named clash-rs-<variant>-<arch>.tar.gz."
+msgstr "检查与更新使用所选仓库。stevessr fork 通过 nightly 安装归档提供核心（自动匹配架构与 OpenWrt 版本）；上游仓库提供独立的核心 tar 包。"
+
+#: luci-app-nikki-rs/htdocs/luci-static/resources/view/nikki-rs/core.js
+msgid "Check for updates"
+msgstr "检查更新"
+
+#: luci-app-nikki-rs/htdocs/luci-static/resources/view/nikki-rs/core.js
+msgid "Checking for updates…"
+msgstr "正在检查更新…"
+
+#: luci-app-nikki-rs/htdocs/luci-static/resources/view/nikki-rs/core.js
+msgid "Update check"
+msgstr "更新检查"
+
+#: luci-app-nikki-rs/htdocs/luci-static/resources/view/nikki-rs/core.js
+msgid "Update available"
+msgstr "有可用更新"
+
+#: luci-app-nikki-rs/htdocs/luci-static/resources/view/nikki-rs/core.js
+msgid "current"
+msgstr "当前"
+
+#: luci-app-nikki-rs/htdocs/luci-static/resources/view/nikki-rs/core.js
+msgid "Repository"
+msgstr "仓库"
+
+#: luci-app-nikki-rs/htdocs/luci-static/resources/view/nikki-rs/core.js
+msgid "Current version"
+msgstr "当前版本"
+
+#: luci-app-nikki-rs/htdocs/luci-static/resources/view/nikki-rs/core.js
+msgid "Latest release"
+msgstr "最新版本"
+
+#: luci-app-nikki-rs/htdocs/luci-static/resources/view/nikki-rs/core.js
+msgid "Install %s"
+msgstr "安装 %s"
+
+#: luci-app-nikki-rs/htdocs/luci-static/resources/view/nikki-rs/core.js
+msgid "Already up to date"
+msgstr "已是最新版本"
+
+#: luci-app-nikki-rs/htdocs/luci-static/resources/view/nikki-rs/core.js
+msgid "Update check failed"
+msgstr "检查更新失败"
+
+#: luci-app-nikki-rs/htdocs/luci-static/resources/view/nikki-rs/core.js
+msgid "This release has no prebuilt asset for the selected variant and architecture."
+msgstr "该 Release 没有匹配所选变体和架构的预编译资产。"

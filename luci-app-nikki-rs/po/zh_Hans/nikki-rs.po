@@ -3199,3 +3199,63 @@ msgstr "打开 Clash 面板"
 #: luci-app-nikki-rs/htdocs/luci-static/resources/view/nikki-rs/app.js
 msgid "Opens the clash-rs embedded web dashboard (traffic, connections, logs)."
 msgstr "打开 clash-rs 内置网页面板（流量、连接、日志）。"
+
+#: luci-app-nikki-rs/htdocs/luci-static/resources/view/nikki-rs/core.js
+msgid "Last operation succeeded"
+msgstr "上次操作成功"
+
+#: luci-app-nikki-rs/htdocs/luci-static/resources/view/nikki-rs/core.js
+msgid "Operation in progress"
+msgstr "正在执行操作"
+
+#: luci-app-nikki-rs/htdocs/luci-static/resources/view/nikki-rs/core.js
+msgid "Last operation failed"
+msgstr "上次操作失败"
+
+#: luci-app-nikki-rs/htdocs/luci-static/resources/view/nikki-rs/core.js
+msgid "Source"
+msgstr "来源"
+
+#: luci-app-nikki-rs/htdocs/luci-static/resources/view/nikki-rs/core.js
+msgid "Independently managed core"
+msgstr "独立管理内核"
+
+#: luci-app-nikki-rs/htdocs/luci-static/resources/view/nikki-rs/core.js
+msgid "Firmware packaged core"
+msgstr "固件内置内核"
+
+#: luci-app-nikki-rs/htdocs/luci-static/resources/view/nikki-rs/core.js
+msgid "Core features"
+msgstr "核心特性"
+
+#: luci-app-nikki-rs/htdocs/luci-static/resources/view/nikki-rs/core.js
+msgid "State"
+msgstr "状态"
+
+#: luci-app-nikki-rs/htdocs/luci-static/resources/view/nikki-rs/core.js
+msgid "Last operation"
+msgstr "上次操作"
+
+#: luci-app-nikki-rs/htdocs/luci-static/resources/view/nikki-rs/core.js
+msgid "Started"
+msgstr "开始时间"
+
+#: luci-app-nikki-rs/htdocs/luci-static/resources/view/nikki-rs/core.js
+msgid "Finished"
+msgstr "完成时间"
+
+#: luci-app-nikki-rs/htdocs/luci-static/resources/view/nikki-rs/core.js
+msgid "Duration"
+msgstr "耗时"
+
+#: luci-app-nikki-rs/htdocs/luci-static/resources/view/nikki-rs/core.js
+msgid "Raw core-manager output"
+msgstr "core-manager 原始输出"
+
+#: luci-app-nikki-rs/htdocs/luci-static/resources/view/nikki-rs/overrides.js
+msgid "说明与示例"
+msgstr "说明与示例"
+
+#: luci-app-nikki-rs/htdocs/luci-static/resources/view/nikki-rs/overrides.js
+msgid "示例(可直接粘贴到编辑器后按需修改):"
+msgstr "示例（可直接粘贴到编辑器后按需修改）："

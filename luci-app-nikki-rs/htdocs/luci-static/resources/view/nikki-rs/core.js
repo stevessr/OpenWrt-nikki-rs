@@ -7,6 +7,52 @@
 'require tools.nikki-rs as nikki';
 'require tools.nikki-cron as cron';
 
+function renderCoreStatus(info) {
+    const lines = (info || '').split('\n');
+    const kv = {};
+    let versionLine = '';
+    lines.forEach(function (line) {
+        const m = line.match(/^([a-z_-]+)=(.*)$/);
+        if (m) kv[m[1]] = m[2];
+        else if (/^clash-rs /.test(line)) versionLine = line;
+    });
+    const version = (versionLine.match(/^clash-rs (\S+)/) || [])[1] || '-';
+    const platform = (versionLine.match(/\S+\/(\S+)/) || [])[1] || '';
+    const features = (versionLine.match(/features: (.*)$/) || [])[1] || '';
+    const esc = function (s) { return E('span', {}, s || ''); };
+    const stateText = { success: _('Last operation succeeded'), running: _('Operation in progress'), failed: _('Last operation failed') };
+    const state = kv.state ? (stateText[kv.state] || kv.state) : '-';
+    const opText = { update: _('Install / Update Core'), rollback: _('Rollback Core') };
+    const fmtTime = function (sec) {
+        const n = parseInt(sec, 10);
+        return (n > 0) ? new Date(n * 1000).toLocaleString() : '-';
+    };
+    const duration = (parseInt(kv.started, 10) > 0 && parseInt(kv.finished, 10) > 0)
+        ? Math.max(0, parseInt(kv.finished, 10) - parseInt(kv.started, 10)) + 's' : '-';
+    const rows = [
+        [_('Source'), kv.origin === 'override' ? _('Independently managed core') + ' (/etc/nikki-rs/core/clash-rs)' : _('Firmware packaged core') + ' (/usr/bin/clash-rs)'],
+        [_('Core Version'), version + (platform ? ' (' + platform + ')' : '')],
+        [_('Core Variant'), kv.variant || '-'],
+        [_('Release Tag'), kv.tag || '-'],
+        [_('State'), state],
+        [_('Last operation'), kv.operation ? (opText[kv.operation] || kv.operation) : '-'],
+        [_('Started'), fmtTime(kv.started)],
+        [_('Finished'), fmtTime(kv.finished)],
+        [_('Duration'), duration]
+    ];
+    const table = E('table', { 'class': 'table', 'style': 'width:100%;max-width:640px' },
+        rows.map(function (row) {
+            return E('tr', {}, [E('td', { 'style': 'width:11em;color:var(--muted-color,#666)' }, row[0]), E('td', {}, row[1])]);
+        }));
+    const details = E('details', { 'style': 'margin-top:.5em' }, [
+        E('summary', {}, _('Raw core-manager output')),
+        E('pre', { style: 'white-space:pre-wrap;overflow-wrap:anywhere;margin:.4em 0 0' }, info)
+    ]);
+    if (features)
+        table.appendChild(E('tr', {}, [E('td', { 'style': 'width:11em;color:var(--muted-color,#666)' }, _('Core features')), E('td', {}, esc(features))]));
+    return E('div', {}, [table, details]);
+}
+
 return view.extend({
     load: function () {
         return Promise.all([uci.load('nikki-rs'), nikki.coreStatus()]);
@@ -14,7 +60,7 @@ return view.extend({
     render: function (data) {
         if (!uci.get('nikki-rs', 'core_update'))
             uci.add('nikki-rs', 'core_update', 'core_update');
-        const status = E('pre', {style:'white-space:pre-wrap;overflow-wrap:anywhere'}, data[1].info || '');
+        const status = renderCoreStatus(data[1].info || '');
         const log = E('pre', {style:'white-space:pre-wrap;overflow-wrap:anywhere;max-height:24em;overflow:auto'}, data[1].log || _('No update log yet.'));
         const feedback = E('p', {'role':'status'}, '');
         let running = !!data[1].running;

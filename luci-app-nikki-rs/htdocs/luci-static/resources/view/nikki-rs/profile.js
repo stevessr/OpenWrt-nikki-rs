@@ -35,19 +35,21 @@ return view.extend({
         o.rawhtml = true;
         o.write = function () { };
         o.cfgvalue = function () {
-            const rows = profiles.map(function (profile) {
-                const directory = profile.type === 'directory';
-                const selected = !directory && activeProfile === 'file:' + profile.name;
+            // 只显示配置文件本身；子目录（provider 缓存、资源等）不在此列表展示
+            const rows = profiles.filter(function (profile) {
+                return profile.type === 'file';
+            }).map(function (profile) {
+                const selected = activeProfile === 'file:' + profile.name;
                 const size = Number(profile.size) || 0;
                 const sizeText = size >= 1048576 ? (size / 1048576).toFixed(1) + ' MiB' :
                     size >= 1024 ? (size / 1024).toFixed(1) + ' KiB' : size + ' B';
                 const editUrl = L.url('admin/services/nikki-rs/editor') +
                     '?file=' + encodeURIComponent(nikki.profilesDir + '/' + profile.name);
                 return E('tr', {}, [
-                    E('td', {}, E('code', {}, (directory ? '📁 ' : '') + profile.name + (directory ? '/' : ''))),
-                    E('td', {}, directory ? '—' : sizeText),
-                    E('td', {}, directory ? _('Folder') : selected ? E('span', { 'class': 'label label-success' }, _('Selected')) : _('Available')),
-                    E('td', {}, directory ? _('Resource directory') : E('a', { 'class': 'btn cbi-button', 'href': editUrl }, _('Open in Editor')))
+                    E('td', {}, E('code', {}, profile.name)),
+                    E('td', {}, sizeText),
+                    E('td', {}, selected ? E('span', { 'class': 'label label-success' }, _('Selected')) : _('Available')),
+                    E('td', {}, E('a', { 'class': 'btn cbi-button', 'href': editUrl }, _('Open in Editor')))
                 ]);
             });
             const table = E('table', { 'class': 'table cbi-section-table', 'style': 'width:100%' }, [

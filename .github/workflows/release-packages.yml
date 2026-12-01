@@ -107,7 +107,8 @@ jobs:
           # Replace the branch with one commit holding only the generated feed.
           # Cloudflare Pages deploys this branch through the GitHub OAuth app.
           git switch --orphan "$BRANCH"
-          find . -mindepth 1 -maxdepth 1 ! -name public ! -name .git -exec rm -rf -- {} +
+          mkdir -p public
+          cp key-build.pub public-key.pem public/
           git add -A
           git commit --quiet -m "Publish package feed for ${GITHUB_REF_NAME:-main}"
           git push --force origin "$BRANCH"

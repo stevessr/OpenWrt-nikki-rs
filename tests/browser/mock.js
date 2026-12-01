@@ -35,7 +35,9 @@ window.mock = {
         calls.push({op:'settingsDraft',module,delta,revision});
         return reply({success:true,content:'draft'});
     },
-    collectionRead: module => reply({success:true,revision:'collection-v1',items:collections[module]}),
+    collectionRead: module => reply(module === new URLSearchParams(location.search).get('fail') ?
+        {success:false,error:'Mock read failure'} :
+        {success:true,revision:'collection-v1',items:collections[module]}),
     collectionWrite: (module,data,revision,draft) => {
         calls.push({op:'collectionWrite',module,data:clone(data),revision,draft});
         if (!draft) collections[module]=clone(data);

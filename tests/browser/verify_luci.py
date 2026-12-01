@@ -100,7 +100,10 @@ try:
                 raise
             assert not errors, errors
         def click(text):
-            page.get_by_role("button", name=text, exact=True).click()
+            target = page.get_by_role("button", name=text, exact=True)
+            if target.count() > 1:
+                target = page.locator('#view [data-tab-active="true"]').get_by_role("button", name=text, exact=True)
+            target.click()
             page.wait_for_timeout(150)
         def screenshot(name):
             page.screenshot(path=str(args.output / (name + ".png")), full_page=True)
@@ -162,8 +165,9 @@ try:
         mobile("settings")
         results.append("settings: native tabs, reload, typed save, inheritance, preview, safe apply")
         visit("collections")
+        page.locator('#view .cbi-tabmenu li[data-tab="proxy-groups"] a').click()
         assert page.locator(".cbi-section-table").count() > 0
-        page.get_by_role("button", name="Edit", exact=True).first.click()
+        page.locator('#view [data-tab-active="true"]').get_by_role("button", name="Edit", exact=True).first.click()
         page.locator(".modal").wait_for(state="visible")
         (args.output / "collection-modal.html").write_text(page.content())
         page.locator('.modal input[id$=".name"]').fill("Renamed")
@@ -174,18 +178,21 @@ try:
         assert payload[0]["custom"] == {"retained": True}, payload
         assert payload[0]["proxies"] == ["DIRECT"], payload
         assert not any(k.startswith(".") for k in payload[0]), payload
-        page.get_by_role("button", name="Clone", exact=True).first.click()
+        page.locator('#view [data-tab-active="true"]').get_by_role("button", name="Clone", exact=True).first.click()
         page.wait_for_timeout(200)
         click("Save collection")
         cloned = page.evaluate("calls.filter(c=>c.op==='collectionWrite'&&!c.draft).at(-1).data")
         assert len(cloned) == 3 and cloned[-1]["name"] == "Renamed-copy", cloned
-        page.get_by_role("button", name="Delete", exact=True).last.click()
+        page.locator('#view [data-tab-active="true"]').get_by_role("button", name="Delete", exact=True).last.click()
         page.wait_for_timeout(200)
         click("Save collection")
         assert len(page.evaluate("calls.filter(c=>c.op==='collectionWrite'&&!c.draft).at(-1).data")) == 2
-        page.get_by_label("Collection", exact=True).select_option("listeners")
+        page.locator('#view [data-tab-active="true"]').get_by_role("button", name="Edit", exact=True).first.click()
+        page.locator('.modal input[id$=".name"]').fill("Unsaved group")
+        click("Save")
+        page.locator('#view .cbi-tabmenu li[data-tab="listeners"] a').click()
         page.wait_for_timeout(200)
-        page.get_by_role("button", name="Edit", exact=True).first.click()
+        page.locator('#view [data-tab-active="true"]').get_by_role("button", name="Edit", exact=True).first.click()
         page.locator('.modal input[id$=".port"]').fill("70000")
         click("Save")
         assert page.locator(".modal").is_visible()
@@ -195,15 +202,32 @@ try:
         assert page.evaluate("calls.filter(c=>c.op==='collectionWrite'&&!c.draft).at(-1).data[0].port") == 9090
         screenshot("collections")
         mobile("collections")
-        page.get_by_label("Collection", exact=True).select_option("proxy-providers")
+        page.locator('#view .cbi-tabmenu li[data-tab="proxy-groups"] a').click()
+        assert page.get_by_text("Unsaved group", exact=True).count() == 1
+        click("Save collection")
+        saved = page.evaluate("calls.filter(c=>c.op==='collectionWrite'&&!c.draft).at(-1)")
+        assert saved["module"] == "proxy-groups" and saved["data"][0]["name"] == "Unsaved group", saved
+        page.locator('#view .cbi-tabmenu li[data-tab="proxy-providers"] a').click()
         page.wait_for_timeout(200)
-        assert page.get_by_label("Collection", exact=True).locator("option").count() == 3
-        page.get_by_role("button", name="Edit", exact=True).first.click()
+        assert page.locator("#view .cbi-tabmenu").count() == 1
+        assert page.locator("#view .cbi-tabmenu li").count() == 3
+        assert page.locator("#collection-module").count() == 0
+        assert page.evaluate("""() => {
+            const ids = [...document.querySelectorAll('#view [id]')].map(n => n.id);
+            return new Set(ids).size === ids.length;
+        }""")
+        page.locator('#view [data-tab-active="true"]').get_by_role("button", name="Edit", exact=True).first.click()
         click("Save")
         click("Preview effective YAML")
         assert page.evaluate("calls.filter(c=>c.op==='collectionWrite').at(-1).data.provider['health-check'].enable")
         click("Close")
-        results.append("collections: real GridSection/modal, edit, range validation, typed payload, unknown fields, provider maps")
+        results.append("collections: real GridSection/modal, edit, range validation, typed payload, unknown fields, provider maps, native tabs, independent drafts")
+        visit("collections?fail=listeners")
+        page.locator('#view .cbi-tabmenu li[data-tab="listeners"] a').click()
+        assert page.locator('#view [data-tab="listeners"] .alert-message').inner_text() == "Error: Mock read failure"
+        page.locator('#view .cbi-tabmenu li[data-tab="proxy-groups"] a').click()
+        assert page.locator('#view [data-tab="proxy-groups"] .cbi-section-table').count() == 1
+        results.append("collections: one failed module does not break the other native tabs")
         visit("overrides?module=rules")
         assert page.get_by_label("Module", exact=True).input_value() == "rules"
         assert "nikki-rules" in page.locator("#view textarea").input_value()

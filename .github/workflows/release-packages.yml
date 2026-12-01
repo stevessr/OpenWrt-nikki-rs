@@ -36,9 +36,30 @@ jobs:
         with:
           files: release/*.tar.gz
 
+  feed-ready:
+    runs-on: ubuntu-latest
+    outputs:
+      ready: ${{ steps.check.outputs.ready }}
+    steps:
+      - name: Check feed publishing secrets
+        id: check
+        env:
+          KEY_BUILD_PUB: ${{ secrets.KEY_BUILD_PUB }}
+          PUBLIC_KEY: ${{ secrets.PUBLIC_KEY }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          if [ -n "$KEY_BUILD_PUB" ] && [ -n "$PUBLIC_KEY" ] && \
+             [ -n "$CLOUDFLARE_ACCOUNT_ID" ] && [ -n "$CLOUDFLARE_API_TOKEN" ]; then
+            echo 'ready=true' >> "$GITHUB_OUTPUT"
+          else
+            echo 'ready=false' >> "$GITHUB_OUTPUT"
+            echo '::notice::Package feed publishing skipped: signing or Cloudflare secrets are not configured.'
+          fi
+
   feed:
-    needs: [packages, release]
-    if: ${{ !cancelled() && needs.packages.result == 'success' && (needs.release.result == 'success' || needs.release.result == 'skipped') }}
+    needs: [packages, release, feed-ready]
+    if: ${{ needs.feed-ready.outputs.ready == 'true' && !cancelled() && needs.packages.result == 'success' && (needs.release.result == 'success' || needs.release.result == 'skipped') }}
     name: feed
     runs-on: ubuntu-latest
 

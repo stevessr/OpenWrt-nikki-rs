@@ -2786,3 +2786,27 @@ msgstr "procd 配置"
 
 #~ msgid "Value is out of range: "
 #~ msgstr "值超出范围："
+
+msgid "GeoData Lifecycle"
+msgstr "GeoData 生命周期"
+
+msgid "Automatic (effective configuration)"
+msgstr "自动（按最终生效配置）"
+
+msgid "Local files only"
+msgstr "仅使用本地文件"
+
+msgid "Let the core manage databases"
+msgstr "交给内核管理数据库"
+
+msgid "Automatic mode resolves the final profile, including Core Only, and prepares only required databases. Remote sources use separate validated caches; local files are not overwritten."
+msgstr "自动模式解析最终配置（包括 Core Only），只准备所需数据库。不同下载源使用独立、已校验的缓存，不覆盖用户本地文件。"
+
+msgid "GeoData Check Interval (seconds)"
+msgstr "GeoData 检查间隔（秒）"
+
+msgid "Checked on startup or explicit update, not by a new timer. Failed refreshes keep only a validated cache from the same source."
+msgstr "在启动或手动更新时检查，不新增定时任务。更新失败时只保留同一来源的已校验缓存。"
+
+msgid "Overwrite controls profile composition, not the lifecycle. When disabled, database settings are inherited from the profile or Advanced Config."
+msgstr "覆盖开关只控制配置合并，不控制文件生命周期。关闭时继承订阅或高级配置中的数据库设置。"

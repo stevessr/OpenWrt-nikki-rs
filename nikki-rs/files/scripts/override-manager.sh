@@ -127,7 +127,17 @@ case "$operation" in
         core="${NIKKI_TEST_CORE:-/usr/bin/clash-rs}"
         [ ! -x /etc/nikki-rs/core/clash-rs ] || core=/etc/nikki-rs/core/clash-rs
         [ -x "$core" ] || fail "clash-rs executable is missing"
-        if command -v timeout >/dev/null 2>&1; then
+        # The shared 35s budget includes GeoData preparation and core preflight.
+        # Ordinary check/preview/inspect operations stay offline.
+        geo="$HOME_DIR/scripts/geodata-manager.sh"
+        if [ -x "$geo" ]; then
+            if command -v timeout >/dev/null 2>&1; then
+                timeout 35 sh -c '"$1" ensure "$2" && "$3" -d "$4" -t' \
+                    sh "$geo" "$tmpdir/config.yaml" "$core" "$tmpdir"
+            else
+                "$geo" ensure "$tmpdir/config.yaml" && "$core" -d "$tmpdir" -t
+            fi
+        elif command -v timeout >/dev/null 2>&1; then
             timeout 35 "$core" -d "$tmpdir" -t
         else
             "$core" -d "$tmpdir" -t

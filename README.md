@@ -137,3 +137,14 @@ duplicating Mixin Config:
 Run `python tests/browser/verify_luci.py --luci /path/to/luci` with Playwright and
 Chromium for real LuCI/Bootstrap rendering with mocked RPC data. This does not
 deploy to or restart a router.
+## MMDB / GeoSite lifecycle
+
+**Mixin Config → GEO Data Config → GeoData Lifecycle** offers automatic (default), local-only and core-managed modes. Automatic mode resolves the final composed profile, including Core Only, and prepares country MMDB, ASN MMDB and GeoSite only when configured or needed by GEO rules/DNS filters. An MRS rule-set reference is not a GeoSite database dependency. Overwrite flags control composition, not resource management.
+
+Remote caches under `/etc/nikki-rs/geodata/` are keyed by database type and source URL (business parameters retained; the reserved `force=true` flag and HTTP fragment are excluded) and preserved across sysupgrade. Runtime paths reference validated cache files; source profiles, subscriptions, overrides and user files are never overwritten. Custom paths without URLs are local-only; inferred dependencies/default filenames have built-in URLs. Local-only mode never downloads; core-managed mode leaves files/configuration to clash-rs.
+
+The parser follows the [MaxMind DB specification](https://maxmind.github.io/MaxMind-DB/), including a headerless search tree, zero separator and bounded metadata pointers. Private cache proofs bind the data SHA-256, kind and validator source SHA-256; every use re-hashes the data, and changed code/content requires revalidation without repeatedly decoding large unchanged databases.
+
+Startup and explicit core preflight prepare resources. Ordinary saves, previews and `geodata-manager.sh plan` stay offline. The default 86400-second interval is checked during those operations, not by a new timer. Plain MMDB, gzip and single-database tar/tar.gz are supported with bounded downloads/expansion, MMDB metadata/type/structural checks and GeoSite protobuf validation, followed by atomic publication. ETags and fallback are scoped to a validated cache of the same source; corrupt caches or a failed new source do not silently reuse another database.
+
+Run `/etc/init.d/nikki-rs update_geodata` for an explicit refresh of current resources (no service restart), then reload/restart the core to ensure its in-memory database is updated. `geodata-manager.sh plan` prints resource kinds/paths without private URLs. Active locks return busy rather than success; after SIGKILL, verify the recorded PID is dead before manually removing a stale lock. User files and offline caches are not automatically deleted.

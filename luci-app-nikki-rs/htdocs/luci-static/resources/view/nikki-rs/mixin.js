@@ -1174,8 +1174,24 @@ return view.extend({
 
         s.tab('geo', _('GEO Data Config'));
 
+        o = s.taboption('geo', form.ListValue, 'geodata_mode', _('GeoData Lifecycle'));
+        o.value('auto', _('Automatic (effective configuration)'));
+        o.value('local', _('Local files only'));
+        o.value('core', _('Let the core manage databases'));
+        o.default = 'auto';
+        o.rmempty = false;
+        o.description = _('Automatic mode resolves the final profile, including Core Only, and prepares only required databases. Remote sources use separate validated caches; local files are not overwritten.');
+
+        o = s.taboption('geo', form.Value, 'geodata_check_interval', _('GeoData Check Interval (seconds)'));
+        o.default = '86400';
+        o.datatype = 'and(uinteger,range(60,31536000))';
+        o.rmempty = false;
+        o.depends('geodata_mode', 'auto');
+        o.description = _('Checked on startup or explicit update, not by a new timer. Failed refreshes keep only a validated cache from the same source.');
+
         o = s.taboption('geo', form.Flag, 'overwrite_mmdb', _('Overwrite MMDB Config'));
         o.rmempty = false;
+        o.description = _('Overwrite controls profile composition, not the lifecycle. When disabled, database settings are inherited from the profile or Advanced Config.');
 
         o = s.taboption('geo', form.Value, 'mmdb', _('MMDB Database File Path (mmdb)'));
         o.placeholder = 'Country.mmdb';

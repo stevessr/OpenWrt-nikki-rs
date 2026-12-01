@@ -2515,3 +2515,27 @@ msgstr ""
 #: luci-app-nikki-rs/htdocs/luci-static/resources/view/nikki-rs/app.js:147
 msgid "procd Config"
 msgstr ""
+
+msgid "GeoData Lifecycle"
+msgstr ""
+
+msgid "Automatic (effective configuration)"
+msgstr ""
+
+msgid "Local files only"
+msgstr ""
+
+msgid "Let the core manage databases"
+msgstr ""
+
+msgid "Automatic mode resolves the final profile, including Core Only, and prepares only required databases. Remote sources use separate validated caches; local files are not overwritten."
+msgstr ""
+
+msgid "GeoData Check Interval (seconds)"
+msgstr ""
+
+msgid "Checked on startup or explicit update, not by a new timer. Failed refreshes keep only a validated cache from the same source."
+msgstr ""
+
+msgid "Overwrite controls profile composition, not the lifecycle. When disabled, database settings are inherited from the profile or Advanced Config."
+msgstr ""

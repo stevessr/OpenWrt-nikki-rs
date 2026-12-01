@@ -94,18 +94,40 @@ jobs:
         if: needs.feed-ready.outputs.ready == 'branch'
         env:
           BRANCH: ${{ needs.feed-ready.outputs.branch }}
+          REPOSITORY: ${{ github.repository }}
+          REF_NAME: ${{ github.ref_name }}
+          GITHUB_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          git config user.name 'nikki-rs-feed-bot'
-          git config user.email 'actions@users.noreply.github.com'
-          git checkout --orphan "$BRANCH"
-          git reset --hard
-          # Keep the Pages project unambiguous: only the generated feed lives here.
-          find . -mindepth 1 -maxdepth 1 ! -name public -exec rm -rf -- {} +
-          git add -A
-          commit=$(git commit -m "Publish package feed for ${GITHUB_REF_NAME:-main}" --quiet && git rev-parse HEAD)
-          echo "Feed commit: $commit"
-          git push --force origin "$BRANCH"
+          # The feed job has no checkout; publish the generated tree with the API.
+          treeblob=$(curl -fsS --retry 3 \
+            -H "Authorization: Bearer $GITHUB_TOKEN" \
+            -H 'Accept: application/vnd.github+json' \
+            "$GITHUB_API_URL/repos/$REPOSITORY/git/trees/$GITHUB_SHA" \
+            | jq -r '.tree[] | select(.path == "public") | .sha')
+          [ -n "$treeblob" ] || { echo 'public tree not found in the release commit' >&2; exit 1; }
+          commit=$(curl -fsS --retry 3 \
+            -H "Authorization: Bearer $GITHUB_TOKEN" \
+            -H 'Accept: application/vnd.github+json' \
+            "$GITHUB_API_URL/repos/$REPOSITORY/git/commits/$GITHUB_SHA" | jq -r '.tree.sha')
+          tree=$(curl -fsS --retry 3 \
+            -H "Authorization: Bearer $GITHUB_TOKEN" \
+            -H 'Accept: application/vnd.github+json' \
+            -X POST "$GITHUB_API_URL/repos/$REPOSITORY/git/trees" \
+            -d "{\"base_tree\":\"$commit\",\"tree\":[{\"path\":\"public\",\"mode\":\"040000\",\"type\":\"tree\",\"sha\":\"$treeblob\"},{\"path\":\"key-build.pub\",\"mode\":\"100644\",\"type\":\"blob\",\"sha\":\"$(curl -fsS --retry 3 -H "Authorization: Bearer $GITHUB_TOKEN" -H 'Accept: application/vnd.github+json' "$GITHUB_API_URL/repos/$REPOSITORY/contents/key-build.pub?ref=$GITHUB_SHA" | jq -r '.sha')\"},{\"path\":\"public-key.pem\",\"mode\":\"100644\",\"type\":\"blob\",\"sha\":\"$(curl -fsS --retry 3 -H "Authorization: Bearer $GITHUB_TOKEN" -H 'Accept: application/vnd.github+json' "$GITHUB_API_URL/repos/$REPOSITORY/contents/public-key.pem?ref=$GITHUB_SHA" | jq -r '.sha')\"}]}" \
+            | jq -r '.sha')
+          new_commit=$(curl -fsS --retry 3 \
+            -H "Authorization: Bearer $GITHUB_TOKEN" \
+            -H 'Accept: application/vnd.github+json' \
+            -X POST "$GITHUB_API_URL/repos/$REPOSITORY/git/commits" \
+            -d "{\"message\":\"Publish package feed for $REF_NAME\",\"tree\":\"$tree\",\"parents\":[]}" \
+            | jq -r '.sha')
+          curl -fsS --retry 3 \
+            -H "Authorization: Bearer $GITHUB_TOKEN" \
+            -H 'Accept: application/vnd.github+json' \
+            -X POST "$GITHUB_API_URL/repos/$REPOSITORY/git/refs" \
+            -d "{\"ref\":\"refs/heads/$BRANCH\",\"sha\":\"$new_commit\"}" > /dev/null
+          echo "Feed commit: $new_commit"
 
       - name: feed
         if: needs.feed-ready.outputs.ready == 'wrangler'

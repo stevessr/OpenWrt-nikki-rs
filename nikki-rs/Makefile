@@ -1,8 +1,10 @@
 include $(TOPDIR)/rules.mk
 
 PKG_NAME:=nikki-rs
-PKG_VERSION:=1.0.7
-PKG_RELEASE:=10
+
+PKG_VERSION:=1.0.8
+PKG_RELEASE:=2
+
 
 PKG_LICENSE:=GPL3.0+
 PKG_MAINTAINER:=Joseph Mory <morytyann@gmail.com>
@@ -85,6 +87,8 @@ define Package/nikki-rs/install
 	$(INSTALL_DATA) $(CURDIR)/files/schema/settings.json $(1)/etc/nikki-rs/schema/settings.json
 	$(INSTALL_BIN) $(CURDIR)/files/scripts/rules-manager.sh $(1)/etc/nikki-rs/scripts/rules-manager.sh
 	$(INSTALL_BIN) $(CURDIR)/files/scripts/geodata-manager.sh $(1)/etc/nikki-rs/scripts/geodata-manager.sh
+	$(INSTALL_BIN) $(CURDIR)/files/scripts/subscription-job.sh $(1)/etc/nikki-rs/scripts/subscription-job.sh
+	$(INSTALL_BIN) $(CURDIR)/files/scripts/nikki-rule-targets.sh $(1)/etc/nikki-rs/scripts/nikki-rule-targets.sh
 	$(INSTALL_DATA) $(CURDIR)/files/overrides/*.yaml $(1)/etc/nikki-rs/overrides/
 
 	$(INSTALL_DATA) $(CURDIR)/files/dns/black_filter $(1)/etc/nikki-rs/dns/black_filter

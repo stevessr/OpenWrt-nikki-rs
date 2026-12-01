@@ -6,6 +6,11 @@ import { access, popen, readfile, writefile, unlink } from 'fs';
 import { get_users, get_groups, get_cgroups, load_profile } from '/etc/nikki-rs/ucode/include.uc';
 
 
+function allowed_override_module(module) {
+    if (type(module) != 'string') return false;
+    return index(['general', 'dns', 'dns2', 'proxy-groups', 'proxy-providers', 'rule-providers', 'rules', 'listeners', 'inbound-providers', 'tun', 'sniffer', 'hosts', 'geodata', 'custom'], module) >= 0;
+}
+
 function editor_path_valid(path) {
     if (type(path) != 'string') return false;
     const base = '/etc/nikki-rs/';
@@ -45,16 +50,24 @@ function editor_operation(action, path, content) {
     if (!editor_path_valid(path)) return { success: false, error: 'Invalid editor path' };
     const staged = staged_editor_content(content);
     if (!staged) return { success: false, error: 'Invalid or oversized content' };
+    if (action == 'validate') {
+        const process = popen('/etc/nikki-rs/scripts/config-manager.sh validate ' +
+            path + ' ' + staged + ' 2>&1');
+        if (!process) {
+            unlink(staged);
+            return { success: false, error: 'Configuration validation could not be started' };
+        }
+        const output = trim(process.read('all'));
+        process.close();
+        unlink(staged);
+        const success = output == 'OK';
+        return { success: success, error: success ? '' : (output || 'Configuration validation failed') };
+    }
     const success = system(['/etc/nikki-rs/scripts/config-manager.sh', action, path, staged]) == 0;
     unlink(staged);
     return { success: success, error: success ? '' : 'Configuration validation or file operation failed' };
 }
 
-
-function allowed_override_module(module) {
-    if (type(module) != 'string') return false;
-    return index(['general', 'dns', 'dns2', 'proxy-groups', 'proxy-providers', 'rule-providers', 'rules', 'listeners', 'inbound-providers', 'tun', 'sniffer', 'hosts', 'geodata', 'custom'], module) >= 0;
-}
 
 function override_preview(module, content) {
     if (!allowed_override_module(module)) return { success: false, error: 'Unknown module' };
@@ -102,6 +115,155 @@ function config_snapshot(path) {
     if (type(content) != 'string' || before != after || length(content) > 2097152)
         return { success: false, error: 'Configuration changed while reading or is too large' };
     return { success: true, content: content, revision: before };
+}
+
+function editor_tempdir() {
+    const proc = popen('mktemp -d /tmp/nikki-rs-diff.XXXXXX');
+    if (!proc) return null;
+    const path = trim(proc.read('all'));
+    proc.close();
+    return index(path, '/tmp/nikki-rs-diff.') == 0 ? path : null;
+}
+
+function editor_write(path, content) {
+    return type(content) == 'string' && writefile(path, content) != null;
+}
+
+function editor_read_limited(path, limit) {
+    const content = readfile(path);
+    if (type(content) != 'string' || length(content) > limit) return null;
+    return content;
+}
+
+function editor_normalize_yaml(path) {
+    const proc = popen("yq -P '... comments=\"\"' " + path);
+    if (!proc) return false;
+    const content = proc.read('all');
+    proc.close();
+    if (type(content) != 'string' || length(content) == 0 || length(content) > 2097152)
+        return false;
+    return writefile(path, content) != null;
+}
+
+function editor_active_profile() {
+    const proc = popen('uci -q get nikki-rs.config.profile');
+    if (!proc) return null;
+    const value = trim(proc.read('all'));
+    proc.close();
+    let matched = match(value, /^file:([a-zA-Z0-9_.-]+\.(yaml|yml))$/);
+    if (matched != null) return '/etc/nikki-rs/profiles/' + matched[1];
+    matched = match(value, /^subscription:([a-zA-Z0-9_-]+)$/);
+    if (matched != null) return '/etc/nikki-rs/subscriptions/' + matched[1] + '.yaml';
+    return null;
+}
+
+function editor_preview_profile(source, output, mixin) {
+    const args = ['/etc/init.d/nikki-rs', 'preview_profile', source, output];
+    if (type(mixin) == 'string' && length(mixin) > 0) push(args, mixin);
+    return system(args) == 0 && access(output, 'r');
+}
+
+function editor_override_preview(base, module, candidate, output) {
+    let command = '/etc/nikki-rs/scripts/override-manager.sh preview ' + base;
+    if (type(module) == 'string' && length(module) > 0)
+        command += ' ' + module + ' ' + candidate;
+    const proc = popen(command);
+    if (!proc) return false;
+    const content = proc.read('all');
+    proc.close();
+    if (type(content) != 'string' || length(content) == 0 || length(content) > 2097152)
+        return false;
+    return writefile(output, content) != null;
+}
+
+// Extract the ordered routing rules and rule provider names so the LuCI
+// editor can render a structured rule diff instead of a raw YAML wall.
+function editor_extract_rules(path) {
+    const expr = '{"rules": (.rules // [] | map(tostring)), "rule_providers": (."rule-providers" // {} | keys)}';
+    const proc = popen("yq -o=json -I=0 '" + expr + "' " + path);
+    if (!proc) return null;
+    const output = proc.read('all');
+    proc.close();
+    if (type(output) != 'string' || length(output) == 0 || length(output) > 2097152)
+        return null;
+    let data = null;
+    try { data = json(output); } catch (e) { return null; }
+    if (type(data) != 'object') return null;
+    const rules = [];
+    const list = type(data.rules) == 'array' ? data.rules : [];
+    const providers = [];
+    const plist = type(data.rule_providers) == 'array' ? data.rule_providers : [];
+    let total = 0;
+    let truncated = length(list) > 10000 || length(plist) > 1000;
+    for (let i = 0; i < length(list); i++) {
+        if (i >= 10000) { truncated = true; break; }
+        let entry = type(list[i]) == 'string' ? list[i] : json(list[i]);
+        if (type(entry) != 'string') entry = '';
+        if (length(entry) > 512) {
+            truncated = true;
+            entry = substr(entry, 0, 509) + '...';
+        }
+        if (total + length(entry) > 262144) { truncated = true; break; }
+        total += length(entry);
+        push(rules, entry);
+    }
+    for (let i = 0; i < length(plist) && i < 1000; i++) {
+        const name = type(plist[i]) == 'string' ? plist[i] : json(plist[i]);
+        if (length(name) > 128) truncated = true;
+        push(providers, substr(name, 0, 128));
+    }
+    return { rules: rules, rule_providers: providers, truncated: truncated,
+        total_rules: length(list), total_rule_providers: length(plist) };
+}
+
+function profile_effective_diff() {
+    const profile = editor_active_profile();
+    if (!profile || !editor_path_valid(profile) || !access(profile, 'r'))
+        return { success: false, error: 'Choose an existing profile in App Config before comparing.' };
+    const source = editor_read_limited(profile, 2097152);
+    if (source == null)
+        return { success: false, error: 'The selected profile is missing or exceeds the 2 MiB limit.' };
+    const dir = editor_tempdir();
+    if (!dir)
+        return { success: false, error: 'Unable to create a comparison workspace.' };
+    const beforePath = dir + '/before.yaml';
+    const afterPath = dir + '/after.yaml';
+    let ok = editor_write(beforePath, source) && editor_preview_profile(profile, afterPath);
+    if (ok)
+        ok = editor_normalize_yaml(beforePath) && editor_normalize_yaml(afterPath);
+    if (!ok) {
+        system(['rm', '-rf', dir]);
+        return { success: false, error: 'Could not compose the effective profile. Check the profile and Nikki RS log.' };
+    }
+    const before = editor_read_limited(beforePath, 1048576);
+    const after = editor_read_limited(afterPath, 1048576);
+    let rulesBefore = null;
+    let rulesAfter = null;
+    if (before != null && after != null) {
+        rulesBefore = editor_extract_rules(beforePath);
+        rulesAfter = editor_extract_rules(afterPath);
+    }
+    system(['rm', '-rf', dir]);
+    if (before == null || after == null)
+        return { success: false, error: 'The effective profile exceeds the 1 MiB display limit.' };
+    return {
+        success: true, before: before, after: after, mode: 'yaml',
+        note: 'Compared the selected source profile with its effective output after applying current UCI mixin settings, mixin.yaml when enabled, Advanced Config overrides, and startup safety rules. This preview does not start or restart the service.',
+        rules_before: rulesBefore, rules_after: rulesAfter
+    };
+}
+
+function profile_rule_import() {
+    const profile = editor_active_profile();
+    if (!profile || !editor_path_valid(profile) || !access(profile, 'r'))
+        return { success: false, error: 'Choose an existing profile in App Config before importing rules.' };
+    const view = editor_extract_rules(profile);
+    if (view == null)
+        return { success: false, error: 'Could not extract rules from the selected profile.' };
+    return {
+        success: true, rules: view.rules, total_rules: view.total_rules,
+        truncated: view.truncated
+    };
 }
 
 const methods = {
@@ -153,14 +315,42 @@ const methods = {
 	update_subscription: {
 		args: { section_id: 'section_id' },
 		call: function(req) {
-			let success = false;
 			const section_id = req.args?.section_id;
-			if (section_id) {
-				success = system(['service', 'nikki-rs', 'update_subscription', section_id]) == 0;
-			}
-			return { success: success };
+			if (type(section_id) != 'string' || !match(section_id, /^[a-zA-Z0-9_]+$/))
+				return { success: false, error: 'Invalid subscription section' };
+			const command_ok = system(['service', 'nikki-rs', 'update_subscription', section_id]) == 0;
+			const status_proc = popen('uci -q get nikki-rs.' + section_id + '.success');
+			const status = status_proc ? trim(status_proc.read('all')) : '';
+			if (status_proc) status_proc.close();
+			const error_proc = popen('uci -q get nikki-rs.' + section_id + '.error');
+			const error = error_proc ? trim(error_proc.read('all')) : '';
+			if (error_proc) error_proc.close();
+			return { success: command_ok && status == '1',
+				error: error || (status == '1' ? '' : 'Update failed. Check Nikki RS logs for details.') };
 		}
 	},
+    start_subscription_update: {
+        args: { section_id: 'section_id' },
+        call: function(req) {
+            const id = req.args?.section_id;
+            if (type(id) != 'string' || !match(id, /^[a-zA-Z0-9_]+$/))
+                return { success: false, error: 'Invalid subscription section' };
+            const ok = system(['/bin/sh', '/etc/nikki-rs/scripts/subscription-job.sh', 'start', id]) == 0;
+            return { success: ok, error: ok ? '' : 'Update already running, or subscription is not saved. Save first.' };
+        }
+    },
+    subscription_update_status: {
+        args: { section_id: 'section_id' },
+        call: function(req) {
+            const id = req.args?.section_id;
+            if (type(id) != 'string' || !match(id, /^[a-zA-Z0-9_]+$/))
+                return { state: 'failed', error: 'Invalid subscription section' };
+            const proc = popen('sh /etc/nikki-rs/scripts/subscription-job.sh status ' + id);
+            if (!proc) return { state: 'failed', error: 'Status unavailable' };
+            const output = proc.read('all'); proc.close();
+            try { return json(output); } catch (e) { return { state: 'failed', error: 'Invalid update status' }; }
+        }
+    },
 	update_rule_provider: {
 		args: { section_id: 'section_id' },
 		call: function(req) {
@@ -538,7 +728,12 @@ const methods = {
     override_preview: {
         args: { module: 'module', content: 'content' },
         call: function(req) {
-            return override_preview(req.args?.module, req.args?.content);
+            const result = override_preview(req.args?.module, req.args?.content);
+            if (!result.success) return result;
+            const rulesPath = staged_editor_content(result.content);
+            result.rules = rulesPath ? editor_extract_rules(rulesPath) : null;
+            if (rulesPath) unlink(rulesPath);
+            return result;
         }
     },
     core_status: {
@@ -547,7 +742,11 @@ const methods = {
             if (!proc) return { info: 'Core status unavailable' };
             const info = trim(proc.read('all'));
             proc.close();
-            return { info: info };
+            const logproc = popen('/etc/nikki-rs/scripts/core-manager.sh log');
+            const log = logproc ? logproc.read('all') : '';
+            if (logproc) logproc.close();
+            const state = readfile('/etc/nikki-rs/core/operation.state') || '';
+            return { info: info, log: log, running: match(state, /state=running/) != null };
         }
     },
     core_update: {
@@ -556,18 +755,123 @@ const methods = {
             const variant = req.args?.variant ?? 'minimal';
             const tag = req.args?.tag ?? 'latest';
             if (variant != 'minimal' && variant != 'standard') return { success: false };
-            return { success: system(['/etc/nikki-rs/scripts/core-manager.sh', 'update', variant, tag]) == 0 };
+            return { success: system(['/etc/nikki-rs/scripts/core-manager.sh', 'start-update', variant, tag]) == 0 };
         }
     },
     core_rollback: {
         call: function() {
-            return { success: system(['/etc/nikki-rs/scripts/core-manager.sh', 'rollback']) == 0 };
+            return { success: system(['/etc/nikki-rs/scripts/core-manager.sh', 'start-rollback']) == 0 };
         }
     },
     validate_config: {
         args: { path: 'path', content: 'content' },
         call: function(req) {
             return editor_operation('validate', req.args?.path, req.args?.content);
+        }
+    },
+    editor_diff: {
+        args: { path: 'path', content: 'content' },
+        call: function(req) {
+          try {
+            const path = req.args?.path;
+            if (!editor_path_valid(path))
+                return { success: false, error: 'Unsupported configuration path' };
+            const stage = staged_editor_content(req.args?.content);
+            if (!stage)
+                return { success: false, error: 'Invalid or oversized content' };
+            const dir = editor_tempdir();
+            if (!dir) {
+                unlink(stage);
+                return { success: false, error: 'Unable to create a comparison workspace' };
+            }
+            const beforePath = dir + '/before';
+            const afterPath = dir + '/after';
+            const relative = substr(path, length('/etc/nikki-rs/'));
+            let mode = 'yaml';
+            let note = '';
+            let ok = false;
+
+            if (path == '/etc/nikki-rs/run/config.yaml') {
+                ok = editor_write(beforePath, readfile(path)) &&
+                     editor_write(afterPath, readfile(stage));
+                note = 'Compares the saved startup profile with the editor content. Nikki RS regenerates this file on restart.';
+            }
+            else if (relative == 'mixin.yaml') {
+                const profile = editor_active_profile();
+                const proc = popen('uci -q get nikki-rs.mixin.mixin_file_content');
+                const enabled = proc ? trim(proc.read('all')) == '1' : false;
+                if (proc) proc.close();
+                if (!profile || !access(profile, 'r')) {
+                    system(['rm', '-rf', dir]);
+                    unlink(stage);
+                    return { success: false, error: 'The active profile is missing; start Nikki RS once first' };
+                }
+                ok = editor_preview_profile(profile, beforePath) &&
+                     editor_preview_profile(profile, afterPath, stage);
+                note = enabled ?
+                    'Compares the effective configuration from the saved mixin with the editor content.' :
+                    'The mixin file is not applied while "Use mixin file content" is disabled.';
+            }
+            else if (match(relative, /^(profiles|subscriptions)\/[a-zA-Z0-9_.-]+\.(yaml|yml)$/) != null) {
+                ok = editor_preview_profile(path, beforePath) &&
+                     editor_preview_profile(stage, afterPath);
+                note = 'Compares the effective configuration from the saved file with the editor content.';
+            }
+            else if (match(relative, /^overrides\/([a-z-]+)\.yaml$/) != null) {
+                const module = match(relative, /^overrides\/([a-z-]+)\.yaml$/)[1];
+                const base = '/etc/nikki-rs/run/base.yaml';
+                if (!access(base, 'r')) {
+                    system(['rm', '-rf', dir]);
+                    unlink(stage);
+                    return { success: false, error: 'Start Nikki RS once to generate the base profile used for comparison' };
+                }
+                ok = editor_override_preview(base, null, null, beforePath) &&
+                     editor_override_preview(base, module, stage, afterPath);
+                note = 'Compares the current merged configuration with the same merge using this module candidate. The base profile is from the last Nikki RS start.';
+            }
+            else {
+                mode = 'text';
+                ok = editor_write(beforePath, readfile(path)) &&
+                     editor_write(afterPath, readfile(stage));
+                note = 'Compares the saved file with the editor content.';
+            }
+
+            unlink(stage);
+            if (!ok) {
+                system(['rm', '-rf', dir]);
+                return { success: false, error: 'Could not compose the comparison. Check YAML syntax and the Nikki RS log.' };
+            }
+            if (mode == 'yaml' && (!editor_normalize_yaml(beforePath) ||
+                                   !editor_normalize_yaml(afterPath))) {
+                system(['rm', '-rf', dir]);
+                return { success: false, error: 'Could not normalize YAML for comparison' };
+            }
+            const before = editor_read_limited(beforePath, 1048576);
+            const after = editor_read_limited(afterPath, 1048576);
+            let rulesBefore = null;
+            let rulesAfter = null;
+            if (mode == 'yaml' && before != null && after != null) {
+                rulesBefore = editor_extract_rules(beforePath);
+                rulesAfter = editor_extract_rules(afterPath);
+            }
+            system(['rm', '-rf', dir]);
+            if (before == null || after == null)
+                return { success: false, error: 'The comparison exceeds the 1 MiB display limit' };
+            return { success: true, before: before, after: after, mode: mode, note: note,
+                rules_before: rulesBefore, rules_after: rulesAfter };
+          } catch (e) {
+            return { success: false, error: 'Comparison failed unexpectedly' };
+          }
+        }
+    },
+    profile_effective_diff: {
+        call: function() {
+            return profile_effective_diff();
+        }
+    },
+    profile_rule_import: {
+        call: function() {
+            return profile_rule_import();
         }
     },
     save_config: {

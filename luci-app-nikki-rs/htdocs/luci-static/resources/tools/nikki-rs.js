@@ -45,6 +45,12 @@ const callNikkiUpdateSubscription = rpc.declare({
     expect: { '': {} }
 });
 
+const callSubscriptionStart = rpc.declare({
+    object: 'luci.nikki-rs', method: 'start_subscription_update', params: ['section_id'], expect: { '': {} }
+});
+const callSubscriptionStatus = rpc.declare({
+    object: 'luci.nikki-rs', method: 'subscription_update_status', params: ['section_id'], expect: { '': {} }
+});
 const callNikkiUpdateRuleProvider = rpc.declare({
     object: 'luci.nikki-rs',
     method: 'update_rule_provider',
@@ -166,6 +172,15 @@ const callNikkiCoreRollback = rpc.declare({
 const callNikkiValidateConfig = rpc.declare({
     object: 'luci.nikki-rs', method: 'validate_config', params: ['path', 'content'], expect: { '': {} }
 });
+const callNikkiEditorDiff = rpc.declare({
+    object: 'luci.nikki-rs', method: 'editor_diff', params: ['path', 'content'], expect: { '': {} }
+});
+const callNikkiProfileEffectiveDiff = rpc.declare({
+    object: 'luci.nikki-rs', method: 'profile_effective_diff', expect: { '': {} }
+});
+const callNikkiProfileRuleImport = rpc.declare({
+    object: 'luci.nikki-rs', method: 'profile_rule_import', expect: { '': {} }
+});
 const callNikkiSaveConfig = rpc.declare({
     object: 'luci.nikki-rs', method: 'save_config', params: ['path', 'content'], expect: { '': {} }
 });
@@ -245,6 +260,9 @@ return baseclass.extend({
     coreUpdate: function (variant, tag) { return callNikkiCoreUpdate(variant, tag); },
     coreRollback: function () { return callNikkiCoreRollback(); },
     validateConfig: function (path, content) { return callNikkiValidateConfig(path, content); },
+    editorDiff: function (path, content) { return callNikkiEditorDiff(path, content); },
+    profileEffectiveDiff: function () { return callNikkiProfileEffectiveDiff(); },
+    profileRuleImport: function () { return callNikkiProfileRuleImport(); },
     saveConfig: function (path, content) { return callNikkiSaveConfig(path, content); },
     listConfigBackups: function (path) { return callNikkiConfigBackups(path); },
     restoreConfig: function (path, backup) { return callNikkiRestoreConfig(path, backup); },
@@ -298,6 +316,8 @@ return baseclass.extend({
         return callNikkiProfile(defaults);
     },
 
+    startSubscriptionUpdate: function (section_id) { return callSubscriptionStart(section_id); },
+    subscriptionUpdateStatus: function (section_id) { return callSubscriptionStatus(section_id); },
     updateSubscription: function (section_id) {
         return callNikkiUpdateSubscription(section_id);
     },
@@ -357,8 +377,15 @@ return baseclass.extend({
         return callNikkiGetIdentifiers();
     },
 
-    listProfiles: function () {
+    listProfileEntries: function () {
         return L.resolveDefault(fs.list(this.profilesDir), []);
+    },
+    listProfiles: function () {
+        return this.listProfileEntries().then(function (entries) {
+            return entries.filter(function (entry) {
+                return entry.type === 'file' && /^[a-zA-Z0-9_.-]+\.ya?ml$/i.test(entry.name);
+            });
+        });
     },
 
     getAppLog: function () {

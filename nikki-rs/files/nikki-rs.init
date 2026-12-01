@@ -15,6 +15,7 @@ extra_command 'update_china_mainland_ip' 'Update China Mainland IP list'
 extra_command 'update_china_mainland_ip6' 'Update China Mainland IP6 list'
 extra_command 'clear_logs' 'Clear logs if size exceeds the limit'
 extra_command 'update_geodata' 'Download or refresh GeoIP/GeoSite databases'
+extra_command 'preview_profile' 'Compose an effective profile for a candidate file without starting the service'
 
 boot_func() {
 	# prepare files
@@ -102,7 +103,7 @@ mixin_profile() (
 	yq -M -i 'del(.ebpf)' "$RUN_PROFILE_PATH" 2>> "$APP_LOG_PATH" || exit 1
 
 	local mixin_rule_provider; config_get_bool mixin_rule_provider "mixin" "rule_provider" 0
-	if [ "$mixin_rule_provider" = 1 ]; then
+	if [ "$mixin_rule_provider" = 1 ] && [ "${preview_mode:-0}" != 1 ]; then
 		config_foreach prepare_rule_provider "rule_provider"
 	fi
 	ucode -S "$MIXIN_UC" > "$mixin_tmpdir/mixin.json" 2>> "$APP_LOG_PATH" || exit 1
@@ -130,6 +131,83 @@ mixin_profile() (
 	mv -f "$RUN_PROFILE_PATH" "$mixin_target" || exit 1
 	mv -f "$mixin_tmpdir/base.yaml" "$RUN_DIR/base.yaml" || exit 1
 )
+
+# Compose an effective profile for the LuCI editor's before/after comparison.
+# The live run directory, profile, mixin and log are never modified.
+preview_profile() {
+	local source="$1"
+	local output="$2"
+	local mixin_override="${3:-}"
+	case "$source" in /etc/nikki-rs/*|/tmp/nikki-rs-edit.*) ;; *) return 1 ;; esac
+	case "$output" in /tmp/nikki-rs-*|/var/run/nikki-rs/*) ;; *) return 1 ;; esac
+	[ -f "$source" ] && [ ! -L "$source" ] || return 1
+	if [ -n "$mixin_override" ]; then
+		case "$mixin_override" in /etc/nikki-rs/mixin.yaml|/tmp/nikki-rs-edit.*) ;; *) return 1 ;; esac
+		[ -f "$mixin_override" ] && [ ! -L "$mixin_override" ] || return 1
+	fi
+
+	local tmpdir
+	tmpdir="$(mktemp -d /tmp/nikki-rs-preview.XXXXXX)" || return 1
+	trap 'rm -rf "$tmpdir"' EXIT INT TERM
+
+	config_load nikki-rs
+	local overwrite_authentication overwrite_tun_dns_hijack overwrite_fake_ip_filter
+	local overwrite_black_filter overwrite_hosts overwrite_dns_nameserver
+	local overwrite_dns_proxy_server_nameserver overwrite_dns_nameserver_policy
+	local ui_internal overwrite_sniffer_force_domain_name overwrite_sniffer_ignore_domain_name
+	local overwrite_sniffer_sniff overwrite_mmdb overwrite_geosite overwrite_asn_mmdb
+	local mixin_file_content proxy_enabled ebpf_enabled
+	config_get_bool overwrite_authentication "mixin" "authentication" 0
+	config_get_bool overwrite_tun_dns_hijack "mixin" "tun_dns_hijack" 0
+	config_get_bool overwrite_fake_ip_filter "mixin" "fake_ip_filter" 0
+	config_get_bool overwrite_black_filter "mixin" "black_filter" 0
+	config_get_bool overwrite_hosts "mixin" "hosts" 0
+	config_get_bool overwrite_dns_nameserver "mixin" "dns_nameserver" 0
+	config_get_bool overwrite_dns_proxy_server_nameserver "mixin" "dns_proxy_server_nameserver" 0
+	config_get_bool overwrite_dns_nameserver_policy "mixin" "dns_nameserver_policy" 0
+	config_get_bool ui_internal "mixin" "ui_internal" 0
+	config_get_bool overwrite_sniffer_force_domain_name "mixin" "sniffer_force_domain_name" 0
+	config_get_bool overwrite_sniffer_ignore_domain_name "mixin" "sniffer_ignore_domain_name" 0
+	config_get_bool overwrite_sniffer_sniff "mixin" "sniffer_sniff" 0
+	config_get_bool overwrite_mmdb "mixin" "overwrite_mmdb" 0
+	config_get_bool overwrite_geosite "mixin" "overwrite_geosite" 0
+	config_get_bool overwrite_asn_mmdb "mixin" "overwrite_asn_mmdb" 0
+	config_get_bool mixin_file_content "mixin" "mixin_file_content" 0
+	config_get_bool proxy_enabled "proxy" "enabled" 0
+	config_get_bool ebpf_enabled "ebpf" "enabled" 0
+
+	local saved_mixin_file="$MIXIN_FILE_PATH"
+	local saved_app_log="$APP_LOG_PATH"
+	local saved_run_dir="$RUN_DIR"
+	local saved_run_profile="$RUN_PROFILE_PATH"
+	# mixin_profile installs its own EXIT trap, which replaces the one above in
+	# this shell. Restore our cleanup on every exit path so preview workspaces
+	# never accumulate in the router's RAM-backed /tmp.
+	restore_preview() {
+		MIXIN_FILE_PATH="$saved_mixin_file"
+		APP_LOG_PATH="$saved_app_log"
+		RUN_DIR="$saved_run_dir"
+		RUN_PROFILE_PATH="$saved_run_profile"
+	}
+	cleanup_preview() {
+		restore_preview
+		rm -rf "$tmpdir"
+	}
+	trap 'cleanup_preview' EXIT INT TERM
+	RUN_DIR="$tmpdir"
+	RUN_PROFILE_PATH="$tmpdir/config.yaml"
+	APP_LOG_PATH="$tmpdir/app.log"
+	if [ -n "$mixin_override" ]; then
+		MIXIN_FILE_PATH="$mixin_override"
+	fi
+	cp -f "$source" "$RUN_PROFILE_PATH" || return 1
+	preview_mode=1
+	mixin_profile 2>> "$APP_LOG_PATH" || return 1
+	cp -f "$RUN_PROFILE_PATH" "$output" || return 1
+	cleanup_preview
+	trap - EXIT INT TERM
+	return 0
+}
 
 start_service() {
 	# prepare files
@@ -439,7 +517,7 @@ service_started() {
 		fake_ip6_range=$(yq -M '[.dns2.upstreams[] | select(.type == "fakeip") | .inet6-range][0] // ""' "$RUN_PROFILE_PATH")
 		[ -n "$fake_ip6_range" ] && dns_mode="fake-ip"
 	fi
-	local tun_device; tun_device=$(yq -M "(.tun | select(.enable) | .device) // (.listeners[] | select(.name == \"$tun_listener_name\" and .type == \"tun\") | .device)" "$RUN_PROFILE_PATH")
+	local tun_device; tun_device=$(yq -M "(.tun | select(.enable) | .device) // ([(.listeners // [])[] | select(.name == \"$tun_listener_name\" and .type == \"tun\") | .device][0])" "$RUN_PROFILE_PATH")
 	if [ "$core_only" = 0 ]; then
 		# proxy
 		log "Proxy" "Enabled."
@@ -570,15 +648,20 @@ cleanup() {
 	ip -6 link del "$dummy_device" > /dev/null 2>&1
 	# delete hijack
 	nft delete table inet nikki-rs > /dev/null 2>&1
-	local handles handle
-	handles=$(nft --json list table inet fw4 | jsonfilter -q -e "@['nftables'][*]['rule']" | jsonfilter -q -a -e "@[@['chain']='input']" | jsonfilter -q -a -e "@[@['comment']='nikki-rs']" | jsonfilter -q -a -e "@[*]['handle']")
-	for handle in $handles; do
-		nft delete rule inet fw4 input handle "$handle"
-	done
-	handles=$(nft --json list table inet fw4 | jsonfilter -q -e "@['nftables'][*]['rule']" | jsonfilter -q -a -e "@[@['chain']='forward']" | jsonfilter -q -a -e "@[@['comment']='nikki-rs']" | jsonfilter -q -a -e "@[*]['handle']")
-	for handle in $handles; do
-		nft delete rule inet fw4 forward handle "$handle"
-	done
+	local fw4_rules delete_rules chain handles handle
+	if fw4_rules=$(nft --json list table inet fw4 2>/dev/null); then
+		delete_rules=$(
+			for chain in input forward; do
+				handles=$(printf '%s\n' "$fw4_rules" | jsonfilter -q -e "@['nftables'][@['rule']['chain']='$chain' && @['rule']['comment']='nikki-rs']['rule']['handle']")
+				for handle in $handles; do
+					printf 'delete rule inet fw4 %s handle %s\n' "$chain" "$handle"
+				done
+			done
+		)
+		if [ -n "$delete_rules" ]; then
+			printf '%s\n' "$delete_rules" | nft -f -
+		fi
+	fi
 	# delete started flag
 	rm "$STARTED_FLAG_PATH" > /dev/null 2>&1
 	# revert fix compatible with dockerd
@@ -628,11 +711,71 @@ clear_logs() {
 	fi
 }
 
+subscription_fetch() {
+	local proxy="$1" headers="$2" output="$3" url="$4" user_agent="$5" errfile="$6" max_time="$7" connect_time="$8" retries="$9"
+	local http_status curl_rc curl_error
+	: > "$errfile"
+	if [ -n "$proxy" ]; then
+		http_status=$(curl -sS -f -m "$max_time" --connect-timeout "$connect_time" --retry "$retries" -L -X GET -A "$user_agent" -x "$proxy" -D "$headers" -o "$output" -w '%{http_code}' "$url" 2>"$errfile")
+	else
+		http_status=$(curl -sS -f -m "$max_time" --connect-timeout "$connect_time" --retry "$retries" -L -X GET -A "$user_agent" -D "$headers" -o "$output" -w '%{http_code}' "$url" 2>"$errfile")
+	fi
+	curl_rc=$?
+	subscription_curl_status="$http_status"
+	subscription_curl_reason=''
+	[ "$curl_rc" -eq 0 ] && return 0
+	curl_error=$(sed -n 's/.*curl: (\([0-9][0-9]*\)).*/\1/p' "$errfile" | tail -n 1)
+	case "$http_status" in
+		[45][0-9][0-9])
+			case "$http_status" in
+				401) subscription_curl_reason='HTTP 401: authentication required' ;;
+				403) subscription_curl_reason='HTTP 403: access denied' ;;
+				404) subscription_curl_reason='HTTP 404: subscription URL not found' ;;
+				429) subscription_curl_reason='HTTP 429: request rate limited' ;;
+				5*) subscription_curl_reason="HTTP $http_status: subscription server error" ;;
+				*) subscription_curl_reason="HTTP $http_status: request rejected" ;;
+			esac
+			;;
+		*)
+			[ -n "$http_status" ] || http_status=unknown
+			case "$curl_error" in
+				3) subscription_curl_reason='Invalid or unsupported subscription URL' ;;
+				5) subscription_curl_reason='Could not resolve the proxy server' ;;
+				6) subscription_curl_reason='Could not resolve the subscription host (DNS)' ;;
+				7) subscription_curl_reason='Could not connect to the subscription server' ;;
+				22) subscription_curl_reason="HTTP request failed (status $http_status)" ;;
+				28) subscription_curl_reason='Connection timed out' ;;
+				35) subscription_curl_reason='TLS handshake failed' ;;
+				52|56) subscription_curl_reason='Connection closed or interrupted while receiving data' ;;
+				60) subscription_curl_reason='TLS certificate validation failed' ;;
+				'') subscription_curl_reason="Download failed (curl exit $curl_rc)" ;;
+				*) subscription_curl_reason="Download failed (curl error $curl_error)" ;;
+			esac
+			;;
+	esac
+	return 1
+}
+
 update_subscription() {
 	local subscription_section; subscription_section="$1"
 	if [ -z "$subscription_section" ]; then
-		return
+		return 1
 	fi
+	mkdir -p "$TEMP_DIR"
+	local update_lock="$TEMP_DIR/subscription-$subscription_section.lock"
+	if [ -d "$update_lock" ]; then
+		local old_pid
+		old_pid=$(cat "$update_lock/pid" 2>/dev/null || true)
+		case "$old_pid" in ''|*[!0-9]*) ;; *)
+			if kill -0 "$old_pid" 2>/dev/null; then
+				log "Profile" "Subscription update already running: $subscription_section."
+				return 1
+			fi ;;
+		esac
+		rm -rf "$update_lock"
+	fi
+	mkdir "$update_lock" 2>/dev/null || return 1
+	printf '%s\n' "$$" > "$update_lock/pid"
 	# load config
 	config_load nikki-rs
 	# get subscription config
@@ -641,69 +784,96 @@ update_subscription() {
 	config_get subscription_info_url "$subscription_section" "info_url"
 	config_get subscription_url "$subscription_section" "url"
 	config_get subscription_user_agent "$subscription_section" "user_agent"
-	# reset subscription info
-	uci_remove "nikki-rs" "$subscription_section" "expire" > /dev/null 2>&1
-	uci_remove "nikki-rs" "$subscription_section" "upload" > /dev/null 2>&1
-	uci_remove "nikki-rs" "$subscription_section" "download" > /dev/null 2>&1
-	uci_remove "nikki-rs" "$subscription_section" "total" > /dev/null 2>&1
-	uci_remove "nikki-rs" "$subscription_section" "used" > /dev/null 2>&1
-	uci_remove "nikki-rs" "$subscription_section" "avaliable" > /dev/null 2>&1
-	uci_remove "nikki-rs" "$subscription_section" "update" > /dev/null 2>&1
-	uci_remove "nikki-rs" "$subscription_section" "success" > /dev/null 2>&1
+	# Keep the last successful quota/update data until a new update succeeds.
+	# Only reset the transient error state at the start of a new attempt.
+	uci_remove "nikki-rs" "$subscription_section" "error" > /dev/null 2>&1
+	uci_set "nikki-rs" "$subscription_section" "success" "0"
+	uci_set "nikki-rs" "$subscription_section" "updating" "1"
+	uci_set "nikki-rs" "$subscription_section" "last_attempt" "$(date "+%Y-%m-%d %H:%M:%S")"
+	uci_commit "nikki-rs"
 	# update subscription
 	log "Profile" "Update subscription: $subscription_name."
-	local success
+	local success subscription_error proxy_error direct_error
+	subscription_error=''
+	proxy_error=''
+	direct_error=''
 	local subscription_info_header_tmpfile; subscription_info_header_tmpfile="$TEMP_DIR/$subscription_section.info.header"
 	local subscription_header_tmpfile; subscription_header_tmpfile="$TEMP_DIR/$subscription_section.header"
 	local subscription_tmpfile; subscription_tmpfile="$TEMP_DIR/$subscription_section.yaml"
 	local subscription_info_file
 	local subscription_file; subscription_file="$SUBSCRIPTIONS_DIR/$subscription_section.yaml"
 	local mixed_port; config_get mixed_port "mixin" "mixed_port" "7890"
-	# fetch subscription info
+	# Fetch quota metadata opportunistically; its failure does not invalidate the YAML.
 	if [ -n "$subscription_info_url" ]; then
 		log "Profile" "Fetch subscription info."
-		local info_downloaded=0
-		if [ -n "$mixed_port" ]; then
-			if curl -s -f -m 60 --connect-timeout 10 --retry 1 -L -X GET -A "$subscription_user_agent" -x "http://127.0.0.1:$mixed_port" -D "$subscription_info_header_tmpfile" "$subscription_info_url" > /dev/null 2>&1; then
-				info_downloaded=1
-			fi
+		local info_downloaded=0 info_errfile="$TEMP_DIR/$subscription_section.info.err"
+		if [ -n "$mixed_port" ] && subscription_fetch "http://127.0.0.1:$mixed_port" "$subscription_info_header_tmpfile" /dev/null "$subscription_info_url" "$subscription_user_agent" "$info_errfile" 60 10 1; then
+			info_downloaded=1
 		fi
-		if [ "$info_downloaded" = 0 ]; then
-			curl -s -f -m 120 --connect-timeout 15 --retry 3 -L -X GET -A "$subscription_user_agent" -D "$subscription_info_header_tmpfile" "$subscription_info_url" > /dev/null 2>&1
+		if [ "$info_downloaded" = 0 ] && subscription_fetch '' "$subscription_info_header_tmpfile" /dev/null "$subscription_info_url" "$subscription_user_agent" "$info_errfile" 120 15 3; then
+			info_downloaded=1
 		fi
-		if [ ! -f "$subscription_info_file" ] && grep -q -i "subscription-userinfo:" "$subscription_info_header_tmpfile"; then
+		if [ ! -f "$subscription_info_file" ] && grep -q -i "subscription-userinfo:" "$subscription_info_header_tmpfile" 2>/dev/null; then
 			subscription_info_file="$subscription_info_header_tmpfile"
 		fi
+		rm -f "$info_errfile"
 	fi
-	# download subscription
+	# download subscription and retain a safe, actionable failure summary
 	log "Profile" "Download subscription."
-	local sub_downloaded=0
+	local sub_downloaded=0 subscription_errfile="$TEMP_DIR/$subscription_section.download.err"
 	if [ -n "$mixed_port" ]; then
-		if curl -s -f -m 60 --connect-timeout 10 --retry 1 -L -X GET -A "$subscription_user_agent" -D "$subscription_header_tmpfile" -x "http://127.0.0.1:$mixed_port" -o "$subscription_tmpfile" "$subscription_url" > /dev/null 2>&1; then
+		if subscription_fetch "http://127.0.0.1:$mixed_port" "$subscription_header_tmpfile" "$subscription_tmpfile" "$subscription_url" "$subscription_user_agent" "$subscription_errfile" 60 10 1; then
 			sub_downloaded=1
+		else
+			proxy_error="$subscription_curl_reason"
 		fi
 	fi
 	if [ "$sub_downloaded" = 0 ]; then
-		if curl -s -f -m 120 --connect-timeout 15 --retry 3 -L -X GET -A "$subscription_user_agent" -D "$subscription_header_tmpfile" -o "$subscription_tmpfile" "$subscription_url" > /dev/null 2>&1; then
+		if subscription_fetch '' "$subscription_header_tmpfile" "$subscription_tmpfile" "$subscription_url" "$subscription_user_agent" "$subscription_errfile" 120 15 3; then
 			sub_downloaded=1
+		else
+			direct_error="$subscription_curl_reason"
 		fi
 	fi
 	if [ "$sub_downloaded" = 1 ]; then
 		log "Profile" "Subscription download successful."
-		if [ ! -f "$subscription_info_file" ] && grep -q -i "subscription-userinfo:" "$subscription_header_tmpfile"; then
+		if [ -z "$subscription_info_file" ] && grep -q -i "subscription-userinfo:" "$subscription_header_tmpfile"; then
 			subscription_info_file="$subscription_header_tmpfile"
 		fi
-		if yq -M -p yaml -o yaml -e 'has("proxies") or has("proxy-providers")' "$subscription_tmpfile" > /dev/null 2>&1; then
-			log "Profile" "Subscription is valid."
-			success=1
-		else
-			log "Profile" "Subscription is not valid."
+		if [ ! -s "$subscription_tmpfile" ]; then
+			subscription_error='The subscription server returned an empty file.'
 			success=0
+		else
+			local validation_output validation_line
+			validation_output=$(yq -M -p yaml -o yaml -e 'has("proxies") or has("proxy-providers")' "$subscription_tmpfile" 2>&1 > /dev/null)
+			if [ "$?" -eq 0 ]; then
+				log "Profile" "Subscription is valid."
+				success=1
+			else
+				validation_line=$(printf '%s\n' "$validation_output" | sed -n 's/.*line \([0-9][0-9]*\).*/\1/p' | head -n 1)
+				if [ -n "$validation_line" ]; then
+					subscription_error="Downloaded content is not valid Clash YAML (parser line $validation_line)."
+				else
+					subscription_error='Downloaded YAML has no proxies or proxy-providers section, or contains invalid syntax.'
+				fi
+				log "Profile" "Subscription validation failed: $subscription_error"
+				success=0
+			fi
 		fi
 	else
-		log "Profile" "Subscription download failed."
+		if [ -n "$proxy_error" ] && [ -n "$direct_error" ]; then
+			subscription_error="Proxy attempt: $proxy_error; direct attempt: $direct_error."
+		elif [ -n "$direct_error" ]; then
+			subscription_error="$direct_error."
+		elif [ -n "$proxy_error" ]; then
+			subscription_error="$proxy_error."
+		else
+			subscription_error='Download failed for an unknown reason.'
+		fi
+		log "Profile" "Subscription download failed: $subscription_error"
 		success=0
 	fi
+	rm -f "$subscription_errfile"
 	# check if success
 	if [ "$success" = 1 ]; then
 		log "Profile" "Subscription update successful."
@@ -741,20 +911,27 @@ update_subscription() {
 		fi
 		uci_set "nikki-rs" "$subscription_section" "update" "$(date "+%Y-%m-%d %H:%M:%S")"
 		uci_set "nikki-rs" "$subscription_section" "success" "1"
+		uci_set "nikki-rs" "$subscription_section" "updating" "0"
+		uci_remove "nikki-rs" "$subscription_section" "error" > /dev/null 2>&1
 		# update subscription file
 		rm -f "$subscription_info_header_tmpfile"
 		rm -f "$subscription_header_tmpfile"
 		mv -f "$subscription_tmpfile" "$subscription_file"
 	elif [ "$success" = 0 ]; then
-		log "Profile" "Subscription update failed."
-		# update subscription info
+		[ -n "$subscription_error" ] || subscription_error='Subscription update failed. See Nikki RS logs for details.'
+		subscription_error=$(printf '%s' "$subscription_error" | cut -c 1-512)
+		log "Profile" "Subscription update failed: $subscription_error"
 		uci_set "nikki-rs" "$subscription_section" "success" "0"
+		uci_set "nikki-rs" "$subscription_section" "updating" "0"
+		uci_set "nikki-rs" "$subscription_section" "error" "$subscription_error"
 		# remove tmpfile
 		rm -f "$subscription_info_header_tmpfile"
 		rm -f "$subscription_header_tmpfile"
 		rm -f "$subscription_tmpfile"
 	fi
 	uci_commit "nikki-rs"
+	rm -rf "$update_lock"
+	return 0
 }
 
 prepare_rule_provider() {

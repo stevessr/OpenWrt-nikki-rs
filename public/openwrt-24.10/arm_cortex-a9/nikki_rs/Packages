@@ -1,0 +1,84 @@
+Package: clash-rs
+Version: 0.20.27_alpha-r1
+Depends: libc
+SourceName: clash-rs
+License: GPL-3.0-or-later
+Section: net
+URL: https://github.com/CHKayanami/clash-rs
+Architecture: arm_cortex-a9
+Installed-Size: 19046400
+Description: clash-rs proxy core (Latest Prebuilt from CHKayanami/clash-rs)
+Filename: clash-rs_0.20.27_alpha-r1_arm_cortex-a9.ipk
+Size: 9248486
+SHA256sum: b0d12521d26839a4ac5966a0f1fe4aca974ce531698254dc6fbb9fa679c6899a
+
+Package: nikki-rs
+Version: 1.0.8-r2
+Depends: libc, ca-bundle, curl, yq, ucode, ucode-mod-fs, firewall4, ip-full, kmod-inet-diag, kmod-nft-socket, kmod-nft-tproxy, kmod-tun, kmod-dummy, clash-rs
+SourceName: nikki-rs
+License: GPL3.0+
+Section: net
+URL: https://github.com/nikkinikki-org
+Architecture: arm_cortex-a9
+Installed-Size: 1925120
+Description: Transparent Proxy with clash-rs on OpenWrt.
+Filename: nikki-rs_1.0.8-r2_arm_cortex-a9.ipk
+Size: 1547492
+SHA256sum: 8a3505d9ba5604ac1394470a5b86581f7fc72954b07bce7490d96fed6bccf913
+
+Package: luci-app-nikki-rs
+Version: 1.0.8-r2
+Depends: libc, luci-base, nikki-rs
+SourceName: luci-app-nikki-rs
+License: GPL-3.0-or-later
+Section: luci
+URL: https://github.com/CHKayanami/OpenWrt-nikki-rs
+Architecture: all
+Installed-Size: 286720
+Description: LuCI Support for nikki-rs
+Filename: luci-app-nikki-rs_1.0.8-r2_all.ipk
+Size: 54328
+SHA256sum: 0134c0503d45489175e4096abec8e066a01b2fe5d15c652cccc000b4c684d808
+
+Package: luci-i18n-nikki-rs-ru
+Version: 26.335.08193~484eb96
+Depends: libc, luci-app-nikki-rs
+SourceName: luci-i18n-nikki-rs-ru
+License: GPL-3.0-or-later
+Section: luci
+URL: https://github.com/CHKayanami/OpenWrt-nikki-rs
+Architecture: all
+Installed-Size: 30720
+Description: Translation for nikki-rs - ru
+Filename: luci-i18n-nikki-rs-ru_26.335.08193~484eb96_all.ipk
+Size: 9171
+SHA256sum: 267bee98db8491d6907d57bf6469352e8c76b5a9a9066bb4897e6c8528774084
+
+Package: luci-i18n-nikki-rs-zh-cn
+Version: 26.335.08193~484eb96
+Depends: libc, luci-app-nikki-rs
+SourceName: luci-i18n-nikki-rs-zh-cn
+License: GPL-3.0-or-later
+Section: luci
+URL: https://github.com/CHKayanami/OpenWrt-nikki-rs
+Architecture: all
+Installed-Size: 40960
+Description: Translation for nikki-rs - zh-cn
+Filename: luci-i18n-nikki-rs-zh-cn_26.335.08193~484eb96_all.ipk
+Size: 15613
+SHA256sum: 634fab262b5e0bceaa32938162ac039c5ec0faaa3c30d1ef8f7ce80ba05ea606
+
+Package: luci-i18n-nikki-rs-zh-tw
+Version: 26.335.08193~484eb96
+Depends: libc, luci-app-nikki-rs
+SourceName: luci-i18n-nikki-rs-zh-tw
+License: GPL-3.0-or-later
+Section: luci
+URL: https://github.com/CHKayanami/OpenWrt-nikki-rs
+Architecture: all
+Installed-Size: 40960
+Description: Translation for nikki-rs - zh-tw
+Filename: luci-i18n-nikki-rs-zh-tw_26.335.08193~484eb96_all.ipk
+Size: 14720
+SHA256sum: 6751341961dd8d9d48160e2cb15f6cf352e4ee7c783d57b2f2b7440ddc84282e
+

@@ -120,12 +120,16 @@ jobs:
           # The feed job has no checkout. Publish the generated tree with the
           # Git data API so the Cloudflare Pages Git integration, authorized
           # through the GitHub OAuth app, can deploy the branch.
+          api() {
+            # Blob and tree uploads are large; retry transient 5xx and network
+            # errors with backoff instead of failing the whole release.
+            curl -fsS --retry 8 --retry-all-errors --retry-delay 3 --max-time 300 "$@"
+          }
           mkdir site
           tar -xzf feed-site.tar.gz -C site
-          sha_of() { git hash-object "$1"; }
           blob_for() {
             jq -Rs '{content: .}' "$1" \
-              | curl -fsS --retry 3 \
+              | api \
                   -H "Authorization: Bearer $GITHUB_TOKEN" \
                   -H 'Accept: application/vnd.github+json' \
                   -X POST "$GITHUB_API_URL/repos/$REPOSITORY/git/blobs" \
@@ -146,7 +150,7 @@ jobs:
           jq -n --arg sha "$certblob" \
             '{path: "public-key.pem", mode: "100644", type: "blob", sha: $sha}' >> "$entries_file"
           jq -s '{tree: .}' "$entries_file" \
-            | curl -fsS --retry 3 \
+            | api \
                 -H "Authorization: Bearer $GITHUB_TOKEN" \
                 -H 'Accept: application/vnd.github+json' \
                 -X POST "$GITHUB_API_URL/repos/$REPOSITORY/git/trees" \
@@ -156,7 +160,7 @@ jobs:
           [ -n "$tree" ] || { echo 'tree creation failed' >&2; exit 1; }
           jq -n --arg tree "$tree" --arg msg "Publish package feed for $REF_NAME" \
             '{message: $msg, tree: $tree, parents: []}' \
-            | curl -fsS --retry 3 \
+            | api \
                 -H "Authorization: Bearer $GITHUB_TOKEN" \
                 -H 'Accept: application/vnd.github+json' \
                 -X POST "$GITHUB_API_URL/repos/$REPOSITORY/git/commits" \
@@ -164,7 +168,7 @@ jobs:
           new_commit=$(cat /tmp/nikki-feed-commit.sha)
           rm -f /tmp/nikki-feed-commit.sha
           [ -n "$new_commit" ] || { echo 'commit creation failed' >&2; exit 1; }
-          curl -fsS --retry 3 \
+          api \
             -H "Authorization: Bearer $GITHUB_TOKEN" \
             -H 'Accept: application/vnd.github+json' \
             -X POST "$GITHUB_API_URL/repos/$REPOSITORY/git/refs" \

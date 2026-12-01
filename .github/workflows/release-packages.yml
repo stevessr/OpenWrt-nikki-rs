@@ -104,12 +104,17 @@ jobs:
           set -euo pipefail
           git config user.name 'nikki-rs-feed-bot'
           git config user.email 'nikki-rs-feed-bot@users.noreply.github.com'
-          # Replace the branch with one commit holding only the generated feed.
-          # Cloudflare Pages deploys this branch through the GitHub OAuth app.
+          # Artifact downloads are rooted at the workspace, not the project.
+          # Save the generated site, create an orphan branch, then restore it.
+          site_dir=$(mktemp -d)
+          cp -a public "$site_dir/public"
           git switch --orphan "$BRANCH"
-          mkdir -p public
-          cp key-build.pub public-key.pem public/
-          git add -A
+          rm -rf public
+          mv "$site_dir/public" public
+          rm -rf "$site_dir"
+          cp public/key-build.pub public/public-key.pem .
+          git add -f public
+          git add key-build.pub public-key.pem
           git commit --quiet -m "Publish package feed for ${GITHUB_REF_NAME:-main}"
           git push --force origin "$BRANCH"
           echo "Feed commit: $(git rev-parse HEAD)"

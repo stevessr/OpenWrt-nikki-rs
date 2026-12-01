@@ -89,6 +89,24 @@ jobs:
           echo "${{ secrets.PUBLIC_KEY }}" > public/public-key.pem
           tree --dirsfirst --sort name -P '*.apk|*.ipk' --prune --noreport -H "" -T "Nikki RS Feed" --charset utf-8 -o public/index.html public
           sed -i '/<p class="VERSION">/,/<\/p>/d' public/index.html
+          # Upload the generated feed so the branch publisher can read it back
+          # without a checkout in this job.
+          tar -czf feed-site.tar.gz -C public .
+
+      - name: Upload generated feed tree
+        if: needs.feed-ready.outputs.ready == 'branch'
+        uses: actions/upload-artifact@v7
+        with:
+          name: feed-site
+          retention-days: 1
+          compression-level: 0
+          path: feed-site.tar.gz
+
+      - name: Download generated feed tree
+        if: needs.feed-ready.outputs.ready == 'branch'
+        uses: actions/download-artifact@v8
+        with:
+          name: feed-site
 
       - name: Push feed to the Pages branch
         if: needs.feed-ready.outputs.ready == 'branch'
@@ -99,35 +117,60 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          # The feed job has no checkout; publish the generated tree with the API.
-          treeblob=$(curl -fsS --retry 3 \
-            -H "Authorization: Bearer $GITHUB_TOKEN" \
-            -H 'Accept: application/vnd.github+json' \
-            "$GITHUB_API_URL/repos/$REPOSITORY/git/trees/$GITHUB_SHA" \
-            | jq -r '.tree[] | select(.path == "public") | .sha')
-          [ -n "$treeblob" ] || { echo 'public tree not found in the release commit' >&2; exit 1; }
-          commit=$(curl -fsS --retry 3 \
-            -H "Authorization: Bearer $GITHUB_TOKEN" \
-            -H 'Accept: application/vnd.github+json' \
-            "$GITHUB_API_URL/repos/$REPOSITORY/git/commits/$GITHUB_SHA" | jq -r '.tree.sha')
-          tree=$(curl -fsS --retry 3 \
-            -H "Authorization: Bearer $GITHUB_TOKEN" \
-            -H 'Accept: application/vnd.github+json' \
-            -X POST "$GITHUB_API_URL/repos/$REPOSITORY/git/trees" \
-            -d "{\"base_tree\":\"$commit\",\"tree\":[{\"path\":\"public\",\"mode\":\"040000\",\"type\":\"tree\",\"sha\":\"$treeblob\"},{\"path\":\"key-build.pub\",\"mode\":\"100644\",\"type\":\"blob\",\"sha\":\"$(curl -fsS --retry 3 -H "Authorization: Bearer $GITHUB_TOKEN" -H 'Accept: application/vnd.github+json' "$GITHUB_API_URL/repos/$REPOSITORY/contents/key-build.pub?ref=$GITHUB_SHA" | jq -r '.sha')\"},{\"path\":\"public-key.pem\",\"mode\":\"100644\",\"type\":\"blob\",\"sha\":\"$(curl -fsS --retry 3 -H "Authorization: Bearer $GITHUB_TOKEN" -H 'Accept: application/vnd.github+json' "$GITHUB_API_URL/repos/$REPOSITORY/contents/public-key.pem?ref=$GITHUB_SHA" | jq -r '.sha')\"}]}" \
-            | jq -r '.sha')
-          new_commit=$(curl -fsS --retry 3 \
-            -H "Authorization: Bearer $GITHUB_TOKEN" \
-            -H 'Accept: application/vnd.github+json' \
-            -X POST "$GITHUB_API_URL/repos/$REPOSITORY/git/commits" \
-            -d "{\"message\":\"Publish package feed for $REF_NAME\",\"tree\":\"$tree\",\"parents\":[]}" \
-            | jq -r '.sha')
+          # The feed job has no checkout. Publish the generated tree with the
+          # Git data API so the Cloudflare Pages Git integration, authorized
+          # through the GitHub OAuth app, can deploy the branch.
+          mkdir site
+          tar -xzf feed-site.tar.gz -C site
+          sha_of() { git hash-object "$1"; }
+          blob_for() {
+            jq -Rs '{content: .}' "$1" \
+              | curl -fsS --retry 3 \
+                  -H "Authorization: Bearer $GITHUB_TOKEN" \
+                  -H 'Accept: application/vnd.github+json' \
+                  -X POST "$GITHUB_API_URL/repos/$REPOSITORY/git/blobs" \
+                  -d @- | jq -r '.sha'
+          }
+          entries_file=$(mktemp)
+          : > "$entries_file"
+          while IFS= read -r path; do
+            rel=${path#site/}
+            blob=$(blob_for "$path")
+            jq -n --arg path "public/$rel" --arg sha "$blob" \
+              '{path: $path, mode: "100644", type: "blob", sha: $sha}' >> "$entries_file"
+          done < <(find site -type f)
+          keyblob=$(blob_for public/key-build.pub)
+          certblob=$(blob_for public/public-key.pem)
+          jq -n --arg sha "$keyblob" \
+            '{path: "key-build.pub", mode: "100644", type: "blob", sha: $sha}' >> "$entries_file"
+          jq -n --arg sha "$certblob" \
+            '{path: "public-key.pem", mode: "100644", type: "blob", sha: $sha}' >> "$entries_file"
+          jq -s '{tree: .}' "$entries_file" \
+            | curl -fsS --retry 3 \
+                -H "Authorization: Bearer $GITHUB_TOKEN" \
+                -H 'Accept: application/vnd.github+json' \
+                -X POST "$GITHUB_API_URL/repos/$REPOSITORY/git/trees" \
+                -d @- | jq -r '.sha' > /tmp/nikki-feed-tree.sha
+          tree=$(cat /tmp/nikki-feed-tree.sha)
+          rm -f "$entries_file" /tmp/nikki-feed-tree.sha
+          [ -n "$tree" ] || { echo 'tree creation failed' >&2; exit 1; }
+          jq -n --arg tree "$tree" --arg msg "Publish package feed for $REF_NAME" \
+            '{message: $msg, tree: $tree, parents: []}' \
+            | curl -fsS --retry 3 \
+                -H "Authorization: Bearer $GITHUB_TOKEN" \
+                -H 'Accept: application/vnd.github+json' \
+                -X POST "$GITHUB_API_URL/repos/$REPOSITORY/git/commits" \
+                -d @- | jq -r '.sha' > /tmp/nikki-feed-commit.sha
+          new_commit=$(cat /tmp/nikki-feed-commit.sha)
+          rm -f /tmp/nikki-feed-commit.sha
+          [ -n "$new_commit" ] || { echo 'commit creation failed' >&2; exit 1; }
           curl -fsS --retry 3 \
             -H "Authorization: Bearer $GITHUB_TOKEN" \
             -H 'Accept: application/vnd.github+json' \
             -X POST "$GITHUB_API_URL/repos/$REPOSITORY/git/refs" \
             -d "{\"ref\":\"refs/heads/$BRANCH\",\"sha\":\"$new_commit\"}" > /dev/null
           echo "Feed commit: $new_commit"
+
 
       - name: feed
         if: needs.feed-ready.outputs.ready == 'wrangler'

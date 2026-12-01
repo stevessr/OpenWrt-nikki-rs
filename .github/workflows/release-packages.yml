@@ -90,6 +90,12 @@ jobs:
           tree --dirsfirst --sort name -P '*.apk|*.ipk' --prune --noreport -H "" -T "Nikki RS Feed" --charset utf-8 -o public/index.html public
           sed -i '/<p class="VERSION">/,/<\/p>/d' public/index.html
 
+      - name: Save feed tree before checkout
+        if: needs.feed-ready.outputs.ready == 'branch'
+        run: |
+          mkdir -p "$RUNNER_TEMP/nikki-rs-feed"
+          cp -a public "$RUNNER_TEMP/nikki-rs-feed/public"
+
       - name: Checkout for feed publishing
         if: needs.feed-ready.outputs.ready == 'branch'
         uses: actions/checkout@v6
@@ -100,21 +106,19 @@ jobs:
         if: needs.feed-ready.outputs.ready == 'branch'
         env:
           BRANCH: ${{ needs.feed-ready.outputs.branch }}
+          KEY_BUILD_PUB: ${{ secrets.KEY_BUILD_PUB }}
+          PUBLIC_KEY: ${{ secrets.PUBLIC_KEY }}
         run: |
           set -euo pipefail
           git config user.name 'nikki-rs-feed-bot'
           git config user.email 'nikki-rs-feed-bot@users.noreply.github.com'
-          # Artifact downloads are rooted at the workspace, not the project.
-          # Save the generated site, create an orphan branch, then restore it.
-          site_dir=$(mktemp -d)
-          cp -a public "$site_dir/public"
+          # Restore the generated site after checkout changed the workspace.
           git switch --orphan "$BRANCH"
-          rm -rf public
-          mv "$site_dir/public" public
-          rm -rf "$site_dir"
-          cp public/key-build.pub public/public-key.pem .
-          git add -f public
-          git add key-build.pub public-key.pem
+          rm -rf public key-build.pub public-key.pem
+          cp -a "$RUNNER_TEMP/nikki-rs-feed/public" ./public
+          printf '%s\n' "$KEY_BUILD_PUB" > key-build.pub
+          printf '%s\n' "$PUBLIC_KEY" > public-key.pem
+          git add -f public key-build.pub public-key.pem
           git commit --quiet -m "Publish package feed for ${GITHUB_REF_NAME:-main}"
           git push --force origin "$BRANCH"
           echo "Feed commit: $(git rev-parse HEAD)"

@@ -153,6 +153,10 @@ duplicating Mixin Config:
 - **Additional Settings** contains only bind address, routing mark, three profile
   cache options and TCP buffer size. Existing ports, DNS/DNS2, TUN, sniffer, Geo,
   routing rules and rule providers remain in **Mixin Config**.
+- **Mixin Config → Proxy Node Config** imports proxy nodes from another
+  Clash/mihomo profile or subscription already on the router, an uploaded YAML
+  file, or pasted YAML/link lists. The dialog previews every node, renames
+  duplicates and appends the selected nodes as editable proxy nodes.
 - **Local Collections** uses native GridSection tables and edit dialogs for local
   proxy groups, listeners and generic proxy providers. Extension properties are
   retained and editable under **Additional fields (JSON)**.

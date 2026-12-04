@@ -189,6 +189,12 @@ const callNikkiProfileEffectiveDiff = rpc.declare({
 const callNikkiProfileRuleImport = rpc.declare({
     object: 'luci.nikki-rs', method: 'profile_rule_import', expect: { '': {} }
 });
+const callNikkiListImportableConfigs = rpc.declare({
+    object: 'luci.nikki-rs', method: 'list_importable_configs', expect: { '': {} }
+});
+const callNikkiExtractConfigProxies = rpc.declare({
+    object: 'luci.nikki-rs', method: 'extract_config_proxies', params: ['path', 'content'], expect: { '': {} }
+});
 const callNikkiSaveConfig = rpc.declare({
     object: 'luci.nikki-rs', method: 'save_config', params: ['path', 'content'], expect: { '': {} }
 });
@@ -272,6 +278,13 @@ return baseclass.extend({
     editorDiff: function (path, content) { return callNikkiEditorDiff(path, content); },
     profileEffectiveDiff: function () { return callNikkiProfileEffectiveDiff(); },
     profileRuleImport: function () { return callNikkiProfileRuleImport(); },
+    listImportableConfigs: function () {
+        return L.resolveDefault(callNikkiListImportableConfigs(), { success: false, items: [] });
+    },
+    extractConfigProxies: function (path, content) {
+        return L.resolveDefault(callNikkiExtractConfigProxies(path || '', content || ''),
+            { success: false, proxies: [], links: [], total: 0 });
+    },
     saveConfig: function (path, content) { return callNikkiSaveConfig(path, content); },
     listConfigBackups: function (path) { return callNikkiConfigBackups(path); },
     restoreConfig: function (path, backup) { return callNikkiRestoreConfig(path, backup); },

@@ -33,6 +33,7 @@ window.mock = {
     proxyWhitelist6Path: '/etc/nikki-rs/nftables/proxy_whitelist6.txt',
     version: () => reply({app:'test',core:'test'}),
     status: () => reply(true),
+    serviceStatus: () => reply({running:true,pid:'1234',enabled:true,source:'procd'}),
     profile: () => reply({'proxy-groups': [{name:'Manual group',type:'select',proxies:['a','b']}], proxies:[]}),
     listProfiles: () => reply([{name:'test.yaml',type:'file',size:1024,mtime:1794950000}]),
     listProfileEntries: () => reply([{name:'test.yaml',type:'file',size:1024},{name:'ruleset',type:'directory',size:8192}]),
@@ -100,6 +101,19 @@ window.mock = {
             after:'mode: rule\nrules:\n  - DOMAIN-SUFFIX,example.com,PROXY\n  - MATCH,DIRECT\n',
             rules_before:{rules:['DOMAIN-SUFFIX,example.com,PROXY'],rule_providers:[]},
             rules_after:{rules:['DOMAIN-SUFFIX,example.com,PROXY','MATCH,DIRECT'],rule_providers:[]}});
+    },
+    listImportableConfigs: () => reply({success:true,items:[
+        {kind:'profile',name:'test.yaml',path:'/etc/nikki-rs/profiles/test.yaml',size:1024},
+        {kind:'subscription',name:'feed.yaml',path:'/etc/nikki-rs/subscriptions/feed.yaml',size:2048}
+    ]}),
+    extractConfigProxies: (path,content) => {
+        calls.push({op:'extractConfigProxies',path,content});
+        sessionStorage.setItem('extractConfigProxiesCalled', '1');
+        return reply({success:true,total:2,truncated:false,source:path?'file':'content',links:[],
+            proxies:[
+                {name:'HK-01',type:'ss',server:'hk.example.org',port:8443,cipher:'aes-128-gcm',password:'secret'},
+                {name:'US-02',type:'trojan',server:'us.example.org',port:443,password:'secret',sni:'us.example.org'}
+            ]});
     },
     profileRuleImport: () => {
         calls.push({op:'profileRuleImport'});

@@ -2898,3 +2898,147 @@ msgstr ""
 #: luci-app-nikki-rs/htdocs/luci-static/resources/view/nikki-rs/app.js
 msgid "Opens the clash-rs embedded web dashboard (traffic, connections, logs)."
 msgstr ""
+
+#: luci-app-nikki-rs/htdocs/luci-static/resources/view/nikki-rs/mixin.js
+msgid "Import nodes from config file"
+msgstr ""
+
+#: luci-app-nikki-rs/htdocs/luci-static/resources/view/nikki-rs/mixin.js
+msgid "Adds nodes from another profile or subscription on the router, an uploaded Clash/mihomo configuration, or pasted YAML or link content. Nodes keep their full YAML; duplicate names are renamed. Applying may restart Nikki RS."
+msgstr ""
+
+#: luci-app-nikki-rs/htdocs/luci-static/resources/view/nikki-rs/mixin.js
+msgid "Choose a configuration source, load a preview, then import the nodes you need. Imported nodes keep their full YAML and duplicate names are renamed."
+msgstr ""
+
+#: luci-app-nikki-rs/htdocs/luci-static/resources/view/nikki-rs/mixin.js
+msgid "Configuration source"
+msgstr ""
+
+#: luci-app-nikki-rs/htdocs/luci-static/resources/view/nikki-rs/mixin.js
+msgid "Profile or subscription on the router"
+msgstr ""
+
+#: luci-app-nikki-rs/htdocs/luci-static/resources/view/nikki-rs/mixin.js
+msgid "Upload configuration file"
+msgstr ""
+
+#: luci-app-nikki-rs/htdocs/luci-static/resources/view/nikki-rs/mixin.js
+msgid "Paste configuration content"
+msgstr ""
+
+#: luci-app-nikki-rs/htdocs/luci-static/resources/view/nikki-rs/mixin.js
+msgid "No profile or subscription files found"
+msgstr ""
+
+#: luci-app-nikki-rs/htdocs/luci-static/resources/view/nikki-rs/mixin.js
+msgid "Paste a Clash/mihomo YAML configuration or a list of share links"
+msgstr ""
+
+#: luci-app-nikki-rs/htdocs/luci-static/resources/view/nikki-rs/mixin.js
+msgid "Load and preview"
+msgstr ""
+
+#: luci-app-nikki-rs/htdocs/luci-static/resources/view/nikki-rs/mixin.js
+msgid "Import selected"
+msgstr ""
+
+#: luci-app-nikki-rs/htdocs/luci-static/resources/view/nikki-rs/mixin.js
+msgid "Cancel"
+msgstr ""
+
+#: luci-app-nikki-rs/htdocs/luci-static/resources/view/nikki-rs/mixin.js
+msgid "Select all"
+msgstr ""
+
+#: luci-app-nikki-rs/htdocs/luci-static/resources/view/nikki-rs/mixin.js
+msgid "Selected: "
+msgstr ""
+
+#: luci-app-nikki-rs/htdocs/luci-static/resources/view/nikki-rs/mixin.js
+msgid "Choose a source, then load a preview."
+msgstr ""
+
+#: luci-app-nikki-rs/htdocs/luci-static/resources/view/nikki-rs/mixin.js
+msgid "Choose a configuration file on the router."
+msgstr ""
+
+#: luci-app-nikki-rs/htdocs/luci-static/resources/view/nikki-rs/mixin.js
+msgid "Provide configuration content by uploading a file or pasting it."
+msgstr ""
+
+#: luci-app-nikki-rs/htdocs/luci-static/resources/view/nikki-rs/mixin.js
+msgid "Could not read the configuration."
+msgstr ""
+
+#: luci-app-nikki-rs/htdocs/luci-static/resources/view/nikki-rs/mixin.js
+msgid "No proxy nodes were found in this configuration. It needs a proxies list or share links."
+msgstr ""
+
+#: luci-app-nikki-rs/htdocs/luci-static/resources/view/nikki-rs/mixin.js
+msgid "Found nodes: "
+msgstr ""
+
+#: luci-app-nikki-rs/htdocs/luci-static/resources/view/nikki-rs/mixin.js
+msgid "Skipped unsupported entries: "
+msgstr ""
+
+#: luci-app-nikki-rs/htdocs/luci-static/resources/view/nikki-rs/mixin.js
+msgid "Only the first nodes were loaded; import them and repeat for the rest."
+msgstr ""
+
+#: luci-app-nikki-rs/htdocs/luci-static/resources/view/nikki-rs/mixin.js
+msgid "already defined, will be renamed"
+msgstr ""
+
+#: luci-app-nikki-rs/htdocs/luci-static/resources/view/nikki-rs/mixin.js
+msgid "duplicate in this file"
+msgstr ""
+
+#: luci-app-nikki-rs/htdocs/luci-static/resources/view/nikki-rs/mixin.js
+msgid "Select at least one node to import."
+msgstr ""
+
+#: luci-app-nikki-rs/htdocs/luci-static/resources/view/nikki-rs/mixin.js
+msgid "No new nodes were imported."
+msgstr ""
+
+#: luci-app-nikki-rs/htdocs/luci-static/resources/view/nikki-rs/mixin.js
+msgid "Imported nodes: "
+msgstr ""
+
+#: luci-app-nikki-rs/htdocs/luci-static/resources/view/nikki-rs/mixin.js
+msgid "renamed: "
+msgstr ""
+
+#: luci-app-nikki-rs/htdocs/luci-static/resources/view/nikki-rs/mixin.js
+msgid "skipped: "
+msgstr ""
+
+#: luci-app-nikki-rs/htdocs/luci-static/resources/view/nikki-rs/mixin.js
+msgid "Node import failed: "
+msgstr ""
+
+#: luci-app-nikki-rs/htdocs/luci-static/resources/view/nikki-rs/mixin.js
+msgid "Save the Mixin page and apply to activate the imported nodes."
+msgstr ""
+
+#: luci-app-nikki-rs/htdocs/luci-static/resources/view/nikki-rs/mixin.js
+msgid "The file exceeds the 2 MiB import limit."
+msgstr ""
+
+#: luci-app-nikki-rs/htdocs/luci-static/resources/view/nikki-rs/mixin.js
+msgid "Could not read the selected file."
+msgstr ""
+
+#: luci-app-nikki-rs/htdocs/luci-static/resources/view/nikki-rs/mixin.js
+msgid "Loading…"
+msgstr ""
+
+#: luci-app-nikki-rs/htdocs/luci-static/resources/view/nikki-rs/mixin.js
+msgid "Saving…"
+msgstr ""
+
+#: luci-app-nikki-rs/htdocs/luci-static/resources/view/nikki-rs/mixin.js
+msgid "Provide a node link or a YAML configuration."
+msgstr ""

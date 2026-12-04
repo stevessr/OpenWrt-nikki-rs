@@ -498,6 +498,416 @@ function formatYamlValue(val) {
     return String(val);
 }
 
+function importNodeName(value) {
+    if (typeof value !== 'string') return '';
+    let name = value.trim();
+    if (name.length >= 2 &&
+        ((name.startsWith('"') && name.endsWith('"')) ||
+         (name.startsWith("'") && name.endsWith("'"))))
+        name = name.substring(1, name.length - 1).trim();
+    return name;
+}
+
+function importNodeLabel(proxy) {
+    const name = importNodeName(proxy && proxy.name);
+    if (name) return name;
+    const server = proxy && typeof proxy.server === 'string' ? proxy.server : '';
+    if (server) return proxy.port != null ? server + ':' + proxy.port : server;
+    return 'imported-node';
+}
+
+function proxyNameFromYaml(yaml) {
+    if (typeof yaml !== 'string') return '';
+    for (const raw of yaml.split('\n')) {
+        const line = raw.trim();
+        if (line.startsWith('name:'))
+            return importNodeName(line.substring(5));
+    }
+    return '';
+}
+
+function collectProxyNodeNames() {
+    const names = new Set();
+    for (const section of uci.sections('nikki-rs', 'proxy_node')) {
+        let name = importNodeName(section.name) || proxyNameFromYaml(section.yaml);
+        if (!name && typeof section.link === 'string') {
+            const first = section.link.trim().split('\n')[0];
+            const parsed = parseLinkToObject(first);
+            if (parsed) name = importNodeName(parsed.name);
+        }
+        if (name) names.add(name);
+    }
+    return names;
+}
+
+function uniqueProxyNodeName(base, used) {
+    let name = base;
+    let counter = 2;
+    while (used.has(name)) {
+        name = base + ' ' + counter;
+        counter++;
+    }
+    used.add(name);
+    return name;
+}
+
+function looksLikeProxyLinkList(text) {
+    for (const raw of String(text || '').split('\n')) {
+        const line = raw.trim();
+        if (!line || line.startsWith('#')) continue;
+        const sep = line.indexOf('://');
+        if (sep <= 0) return false;
+        return ['anytls', 'vless', 'vmess', 'ss', 'ssr', 'trojan', 'hysteria2', 'hy2', 'tuic']
+            .indexOf(line.substring(0, sep).toLowerCase()) >= 0;
+    }
+    return false;
+}
+
+function parseProxyLinksFromText(text) {
+    const proxies = [];
+    for (const raw of String(text || '').split('\n')) {
+        const line = raw.trim();
+        if (!line || line.startsWith('#')) continue;
+        if (line.startsWith('{') && line.endsWith('}')) {
+            try {
+                const obj = JSON.parse(line);
+                if (obj && typeof obj.type === 'string') proxies.push(obj);
+            } catch (e) { }
+            continue;
+        }
+        const parsed = parseLinkToObject(line);
+        if (parsed) proxies.push(parsed);
+    }
+    return proxies;
+}
+
+function formatImportSize(size) {
+    if (!size || size < 0) return '0 B';
+    if (size < 1024) return size + ' B';
+    if (size < 1048576) return (size / 1024).toFixed(1) + ' KB';
+    return (size / 1048576).toFixed(1) + ' MB';
+}
+
+// Read proxy nodes from a profile, subscription, uploaded file or pasted
+// configuration, then append the selected ones as proxy_node UCI sections.
+function showNodeImportDialog(map) {
+    const state = { kind: 'router', path: '', content: '', entries: [], invalid: 0, truncated: false };
+
+    const status = E('p', { 'class': 'cbi-value-description' }, '');
+    const preview = E('div', { 'style': 'max-height:45vh;overflow:auto;margin-top:.5rem' });
+    const count = E('span', { 'class': 'cbi-value-description' }, '');
+    const selectAll = E('input', { 'type': 'checkbox' });
+
+    const fileSelect = E('select', { 'class': 'cbi-input-select', 'style': 'min-width:20rem' });
+    const uploadLabel = E('span', { 'class': 'cbi-value-description' }, '');
+    const uploadInput = E('input', { 'type': 'file', 'accept': '.yaml,.yml,.txt,.conf,.json' });
+    const pasteArea = E('textarea', {
+        'rows': 9, 'wrap': 'off', 'style': 'width:100%;font-family:monospace',
+        'placeholder': _('Paste a Clash/mihomo YAML configuration or a list of share links')
+    });
+
+    const panels = {
+        router: E('div', { 'class': 'cbi-value' }, [
+            E('div', { 'class': 'cbi-value-title' }, _('Profile or subscription on the router')),
+            E('div', { 'class': 'cbi-value-field' }, fileSelect)
+        ]),
+        upload: E('div', { 'class': 'cbi-value' }, [
+            E('div', { 'class': 'cbi-value-title' }, _('Upload configuration file')),
+            E('div', { 'class': 'cbi-value-field' }, [uploadInput, ' ', uploadLabel])
+        ]),
+        paste: E('div', { 'class': 'cbi-value' }, [
+            E('div', { 'class': 'cbi-value-title' }, _('Paste configuration content')),
+            E('div', { 'class': 'cbi-value-field' }, pasteArea)
+        ])
+    };
+
+    function setKind(kind) {
+        state.kind = kind;
+        for (const key of Object.keys(panels))
+            panels[key].style.display = key === kind ? '' : 'none';
+    }
+
+    function radio(kind, label) {
+        const input = E('input', { 'type': 'radio', 'name': 'nikki-node-import-source', 'value': kind });
+        input.checked = state.kind === kind;
+        input.addEventListener('change', function () {
+            if (input.checked) setKind(kind);
+        });
+        return E('label', { 'class': 'cbi-option', 'style': 'display:block;margin:.15rem 0' }, [input, ' ', label]);
+    }
+
+    function updateCount() {
+        let selected = 0;
+        for (const entry of state.entries) if (entry.checked) selected++;
+        count.textContent = _('Selected: ') + selected + ' / ' + state.entries.length;
+    }
+
+    function renderEntries() {
+        if (!state.entries.length) return;
+        while (preview.firstChild) preview.removeChild(preview.firstChild);
+        const table = E('table', { 'class': 'table', 'style': 'width:100%' });
+        const tbody = E('tbody');
+        table.appendChild(tbody);
+        for (const entry of state.entries) {
+            const checkbox = E('input', { 'type': 'checkbox' });
+            checkbox.checked = entry.checked;
+            checkbox.addEventListener('change', function () {
+                entry.checked = checkbox.checked;
+                updateCount();
+            });
+
+            const meta = [entry.proxy.type || ''];
+            if (entry.proxy.server)
+                meta.push(entry.proxy.server + (entry.proxy.port != null ? ':' + entry.proxy.port : ''));
+            const badges = [];
+            if (entry.exists) badges.push(_('already defined, will be renamed'));
+            if (entry.duplicate) badges.push(_('duplicate in this file'));
+
+            tbody.appendChild(E('tr', { 'class': 'tr' }, [
+                E('td', { 'class': 'td', 'style': 'width:2.2rem' }, checkbox),
+                E('td', { 'class': 'td' }, [
+                    E('strong', {}, entry.label),
+                    badges.length ? ' ' + badges.join(', ') : ''
+                ]),
+                E('td', { 'class': 'td cbi-value-description' }, meta.join(' · '))
+            ]));
+        }
+        preview.appendChild(table);
+        updateCount();
+    }
+
+    function placeholderRow(message) {
+        while (preview.firstChild) preview.removeChild(preview.firstChild);
+        preview.appendChild(E('p', { 'class': 'cbi-value-description' }, message));
+        count.textContent = '';
+    }
+
+    function prepare(proxies) {
+        const used = collectProxyNodeNames();
+        const batch = new Set();
+        const entries = [];
+        let invalid = 0;
+        for (const proxy of (proxies || [])) {
+            if (!proxy || typeof proxy !== 'object' || typeof proxy.type !== 'string' || !proxy.type) {
+                invalid++;
+                continue;
+            }
+            const label = importNodeLabel(proxy);
+            const entry = {
+                proxy: proxy,
+                label: label,
+                duplicate: batch.has(label),
+                exists: used.has(label) && !batch.has(label),
+                checked: true
+            };
+            batch.add(label);
+            entries.push(entry);
+        }
+        state.entries = entries;
+        state.invalid = invalid;
+    }
+
+    function showResult(result) {
+        if (!result || result.success !== true) {
+            placeholderRow('');
+            status.textContent = (result && result.error) || _('Could not read the configuration.');
+            return;
+        }
+        const proxies = (result.proxies || []).slice();
+        for (const link of (result.links || [])) {
+            const parsed = parseLinkToObject(link);
+            if (parsed) proxies.push(parsed);
+        }
+        if (!proxies.length) {
+            placeholderRow(_('No proxy nodes were found in this configuration. It needs a proxies list or share links.'));
+            return;
+        }
+        prepare(proxies);
+        if (!state.entries.length) {
+            placeholderRow(_('No proxy nodes were found in this configuration. It needs a proxies list or share links.'));
+            return;
+        }
+        state.truncated = result.truncated === true;
+        let message = _('Found nodes: ') + proxies.length;
+        if (state.invalid) message += ' · ' + _('Skipped unsupported entries: ') + state.invalid;
+        if (state.truncated) message += ' · ' + _('Only the first nodes were loaded; import them and repeat for the rest.');
+        status.textContent = message;
+        renderEntries();
+    }
+
+    function load() {
+        if (state.kind === 'router') {
+            if (!state.path) {
+                status.textContent = _('Choose a configuration file on the router.');
+                return Promise.resolve();
+            }
+            status.textContent = _('Loading…');
+            return nikki.extractConfigProxies(state.path, '').then(showResult);
+        }
+        const text = state.content;
+        if (!text || !text.trim()) {
+            status.textContent = _('Provide configuration content by uploading a file or pasting it.');
+            return Promise.resolve();
+        }
+        status.textContent = _('Loading…');
+        if (looksLikeProxyLinkList(text)) {
+            showResult({ success: true, proxies: parseProxyLinksFromText(text) });
+            return Promise.resolve();
+        }
+        return nikki.extractConfigProxies('', text).then(function (result) {
+            if ((!result || result.success !== true) ||
+                ((result.total || 0) === 0 && !(result.links || []).length)) {
+                const fallback = parseProxyLinksFromText(text);
+                if (fallback.length)
+                    return showResult({ success: true, proxies: fallback });
+            }
+            return showResult(result);
+        });
+    }
+
+    function importSelected() {
+        const chosen = state.entries.filter(function (entry) { return entry.checked; });
+        if (!chosen.length) {
+            alert(_('Select at least one node to import.'));
+            return Promise.resolve();
+        }
+        status.textContent = _('Saving…');
+        return map.save().then(function () {
+            const used = collectProxyNodeNames();
+            let added = 0;
+            let renamed = 0;
+            let skipped = 0;
+            uci.set('nikki-rs', 'mixin', 'proxy_node', '1');
+            for (const entry of chosen) {
+                const proxy = {};
+                for (const key of Object.keys(entry.proxy))
+                    proxy[key] = entry.proxy[key];
+                const wanted = importNodeLabel(entry.proxy);
+                const name = uniqueProxyNodeName(wanted, used);
+                if (name !== wanted) renamed++;
+                proxy.name = name;
+                const yaml = objectToYaml(proxy).trim();
+                if (!yaml) {
+                    skipped++;
+                    continue;
+                }
+                const section = uci.add('nikki-rs', 'proxy_node');
+                uci.set('nikki-rs', section, 'enabled', '1');
+                uci.set('nikki-rs', section, 'name', name);
+                uci.set('nikki-rs', section, 'yaml', yaml);
+                added++;
+            }
+            if (!added) {
+                status.textContent = _('No new nodes were imported.');
+                return;
+            }
+            return uci.save().then(function () {
+                return uci.apply().then(function () { return true; }).catch(function () { return false; });
+            }).then(function (applied) {
+                let summary = _('Imported nodes: ') + added;
+                if (renamed) summary += ', ' + _('renamed: ') + renamed;
+                if (skipped) summary += ', ' + _('skipped: ') + skipped;
+                summary += '. ' + (applied ?
+                    _('Nikki RS configuration applied.') :
+                    _('Save the Mixin page and apply to activate the imported nodes.'));
+                alert(summary);
+                window.location.reload();
+            });
+        }).catch(function (error) {
+            status.textContent = _('Node import failed: ') + String(error);
+        });
+    }
+
+    selectAll.checked = true;
+    selectAll.addEventListener('change', function () {
+        for (const entry of state.entries) entry.checked = selectAll.checked;
+        renderEntries();
+    });
+
+    uploadInput.addEventListener('change', function () {
+        const file = uploadInput.files && uploadInput.files[0];
+        if (!file) {
+            state.content = '';
+            uploadLabel.textContent = '';
+            return;
+        }
+        if (file.size > 2097152) {
+            alert(_('The file exceeds the 2 MiB import limit.'));
+            uploadInput.value = '';
+            state.content = '';
+            uploadLabel.textContent = '';
+            return;
+        }
+        const reader = new FileReader();
+        reader.onload = function () {
+            state.content = String(reader.result || '');
+            uploadLabel.textContent = file.name + ' (' + formatImportSize(file.size) + ')';
+        };
+        reader.onerror = function () {
+            status.textContent = _('Could not read the selected file.');
+        };
+        reader.readAsText(file);
+    });
+
+    nikki.listImportableConfigs().then(function (result) {
+        const items = (result && result.items) || [];
+        if (!items.length) {
+            fileSelect.appendChild(E('option', { 'value': '' }, _('No profile or subscription files found')));
+            fileSelect.disabled = true;
+            return;
+        }
+        for (const item of items) {
+            fileSelect.appendChild(E('option', { 'value': item.path },
+                (item.kind === 'subscription' ? _('Subscription') : _('Profile')) + ': ' + item.name +
+                (item.size ? ' (' + formatImportSize(item.size) + ')' : '')));
+        }
+        state.path = items[0].path;
+        fileSelect.value = state.path;
+    }).catch(function () {
+        fileSelect.appendChild(E('option', { 'value': '' }, _('No profile or subscription files found')));
+        fileSelect.disabled = true;
+    });
+
+    fileSelect.addEventListener('change', function () { state.path = fileSelect.value; });
+
+    placeholderRow(_('Choose a source, then load a preview.'));
+
+    const body = [
+        E('p', { 'class': 'cbi-value-description' },
+            _('Choose a configuration source, load a preview, then import the nodes you need. Imported nodes keep their full YAML and duplicate names are renamed.')),
+        E('div', { 'class': 'cbi-value' }, [
+            E('div', { 'class': 'cbi-value-title' }, _('Configuration source')),
+            E('div', { 'class': 'cbi-value-field' }, [
+                radio('router', _('Profile or subscription on the router')), ' ',
+                radio('upload', _('Upload configuration file')), ' ',
+                radio('paste', _('Paste configuration content'))
+            ])
+        ]),
+        panels.router, panels.upload, panels.paste,
+        E('div', { 'class': 'cbi-value' }, [
+            E('div', { 'class': 'cbi-value-title' }, ''),
+            E('div', { 'class': 'cbi-value-field' }, [
+                E('button', { 'class': 'btn cbi-button cbi-button-action', 'type': 'button', 'click': load }, _('Load and preview'))
+            ])
+        ]),
+        status,
+        E('div', { 'class': 'cbi-value' }, [
+            E('div', { 'class': 'cbi-value-title' }, ''),
+            E('div', { 'class': 'cbi-value-field' }, [selectAll, ' ', _('Select all'), ' ', count])
+        ]),
+        preview,
+        E('div', { 'class': 'right' }, [
+            E('button', { 'class': 'btn cbi-button cbi-button-apply', 'type': 'button', 'click': importSelected }, _('Import selected')),
+            ' ',
+            E('button', { 'class': 'btn', 'type': 'button', 'click': ui.hideModal }, _('Cancel'))
+        ])
+    ];
+
+    setKind('router');
+
+    return ui.showModal(_('Import nodes from config file'), body, 'wide');
+}
+
 return view.extend({
     load: function () {
         return Promise.all([
@@ -520,6 +930,13 @@ return view.extend({
         o = s.taboption('proxy_node', form.Flag, 'proxy_node', _('Append Proxy Node'));
         o.rmempty = false;
 
+        o = s.taboption('proxy_node', form.Button, '_import_config_nodes', _('Import nodes from config file'));
+        o.inputstyle = 'action';
+        o.description = _('Adds nodes from another profile or subscription on the router, an uploaded Clash/mihomo configuration, or pasted YAML or link content. Nodes keep their full YAML; duplicate names are renamed. Applying may restart Nikki RS.');
+        o.onclick = function () {
+            return showNodeImportDialog(m);
+        };
+
         o = s.taboption('proxy_node', form.SectionValue, '_proxy_nodes', form.GridSection, 'proxy_node', _('Edit Proxy Nodes'), _('Supported protocols: %s').format('anytls, vless, vmess, ss, trojan, hysteria2 (hy2), tuic'));
         o.retain = true;
         o.depends('proxy_node', '1');
@@ -538,7 +955,6 @@ return view.extend({
         nameOption.placeholder = _('Extracted from link if empty');
 
         var linkOption = o.subsection.option(form.TextValue, 'link', _('Node Link'), _('Supported protocols: %s').format('anytls, vless, vmess, ss, trojan, hysteria2 (hy2), tuic'));
-        linkOption.rmempty = false;
         linkOption.rows = 3;
         linkOption.placeholder = 'anytls://... or vless://...';
         linkOption.width = '20%';
@@ -598,6 +1014,11 @@ return view.extend({
             var yamlFormVal = yamlEl.getValue(section_id);
             var nameEl = modalMap.lookupOption('name', section_id)[0].getUIElement(section_id);
             var nameFormVal = nameEl.getValue(section_id);
+
+            if ((!linkFormVal || !linkFormVal.trim()) && (!yamlFormVal || !yamlFormVal.trim())) {
+                alert(_('Provide a node link or a YAML configuration.'));
+                return Promise.resolve();
+            }
 
             if (linkFormVal && (!yamlFormVal || !yamlFormVal.trim())) {
                 var parsedObj = parseLinkToObject(linkFormVal);

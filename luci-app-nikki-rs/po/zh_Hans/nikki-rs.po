@@ -2555,9 +2555,6 @@ msgstr "procd 配置"
 #~ msgid "Bulk input has invalid rules"
 #~ msgstr "批量输入中存在无效规则"
 
-#~ msgid "Cancel"
-#~ msgstr "取消"
-
 #~ msgid "Changed top-level sections: "
 #~ msgstr "更改的顶层部分："
 
@@ -3323,3 +3320,147 @@ msgstr "检查更新失败"
 #: luci-app-nikki-rs/htdocs/luci-static/resources/view/nikki-rs/core.js
 msgid "This release has no prebuilt asset for the selected variant and architecture."
 msgstr "该 Release 没有匹配所选变体和架构的预编译资产。"
+
+#: luci-app-nikki-rs/htdocs/luci-static/resources/view/nikki-rs/mixin.js
+msgid "Import nodes from config file"
+msgstr "从配置文件导入节点"
+
+#: luci-app-nikki-rs/htdocs/luci-static/resources/view/nikki-rs/mixin.js
+msgid "Adds nodes from another profile or subscription on the router, an uploaded Clash/mihomo configuration, or pasted YAML or link content. Nodes keep their full YAML; duplicate names are renamed. Applying may restart Nikki RS."
+msgstr "从路由器上的其他配置文件或订阅、上传的 Clash/mihomo 配置，或粘贴的 YAML/分享链接中添加节点。节点保留完整 YAML；重名节点会自动重命名。应用后可能重启 Nikki RS。"
+
+#: luci-app-nikki-rs/htdocs/luci-static/resources/view/nikki-rs/mixin.js
+msgid "Choose a configuration source, load a preview, then import the nodes you need. Imported nodes keep their full YAML and duplicate names are renamed."
+msgstr "选择配置来源，加载预览后导入所需节点。导入的节点会保留完整 YAML，重名节点将自动重命名。"
+
+#: luci-app-nikki-rs/htdocs/luci-static/resources/view/nikki-rs/mixin.js
+msgid "Configuration source"
+msgstr "配置来源"
+
+#: luci-app-nikki-rs/htdocs/luci-static/resources/view/nikki-rs/mixin.js
+msgid "Profile or subscription on the router"
+msgstr "路由器上的配置文件或订阅"
+
+#: luci-app-nikki-rs/htdocs/luci-static/resources/view/nikki-rs/mixin.js
+msgid "Upload configuration file"
+msgstr "上传配置文件"
+
+#: luci-app-nikki-rs/htdocs/luci-static/resources/view/nikki-rs/mixin.js
+msgid "Paste configuration content"
+msgstr "粘贴配置内容"
+
+#: luci-app-nikki-rs/htdocs/luci-static/resources/view/nikki-rs/mixin.js
+msgid "No profile or subscription files found"
+msgstr "未找到配置文件或订阅文件"
+
+#: luci-app-nikki-rs/htdocs/luci-static/resources/view/nikki-rs/mixin.js
+msgid "Paste a Clash/mihomo YAML configuration or a list of share links"
+msgstr "粘贴 Clash/mihomo YAML 配置或分享链接列表"
+
+#: luci-app-nikki-rs/htdocs/luci-static/resources/view/nikki-rs/mixin.js
+msgid "Load and preview"
+msgstr "加载并预览"
+
+#: luci-app-nikki-rs/htdocs/luci-static/resources/view/nikki-rs/mixin.js
+msgid "Import selected"
+msgstr "导入所选"
+
+#: luci-app-nikki-rs/htdocs/luci-static/resources/view/nikki-rs/mixin.js
+msgid "Cancel"
+msgstr "取消"
+
+#: luci-app-nikki-rs/htdocs/luci-static/resources/view/nikki-rs/mixin.js
+msgid "Select all"
+msgstr "全选"
+
+#: luci-app-nikki-rs/htdocs/luci-static/resources/view/nikki-rs/mixin.js
+msgid "Selected: "
+msgstr "已选择："
+
+#: luci-app-nikki-rs/htdocs/luci-static/resources/view/nikki-rs/mixin.js
+msgid "Choose a source, then load a preview."
+msgstr "请选择来源，然后加载预览。"
+
+#: luci-app-nikki-rs/htdocs/luci-static/resources/view/nikki-rs/mixin.js
+msgid "Choose a configuration file on the router."
+msgstr "请选择路由器上的配置文件。"
+
+#: luci-app-nikki-rs/htdocs/luci-static/resources/view/nikki-rs/mixin.js
+msgid "Provide configuration content by uploading a file or pasting it."
+msgstr "请上传文件或粘贴配置内容。"
+
+#: luci-app-nikki-rs/htdocs/luci-static/resources/view/nikki-rs/mixin.js
+msgid "Could not read the configuration."
+msgstr "无法读取该配置。"
+
+#: luci-app-nikki-rs/htdocs/luci-static/resources/view/nikki-rs/mixin.js
+msgid "No proxy nodes were found in this configuration. It needs a proxies list or share links."
+msgstr "此配置中未找到代理节点，需要包含 proxies 列表或分享链接。"
+
+#: luci-app-nikki-rs/htdocs/luci-static/resources/view/nikki-rs/mixin.js
+msgid "Found nodes: "
+msgstr "找到节点："
+
+#: luci-app-nikki-rs/htdocs/luci-static/resources/view/nikki-rs/mixin.js
+msgid "Skipped unsupported entries: "
+msgstr "已跳过不支持的条目："
+
+#: luci-app-nikki-rs/htdocs/luci-static/resources/view/nikki-rs/mixin.js
+msgid "Only the first nodes were loaded; import them and repeat for the rest."
+msgstr "仅加载了前部分节点；请先导入这些节点，再重复导入其余节点。"
+
+#: luci-app-nikki-rs/htdocs/luci-static/resources/view/nikki-rs/mixin.js
+msgid "already defined, will be renamed"
+msgstr "已存在，将重命名"
+
+#: luci-app-nikki-rs/htdocs/luci-static/resources/view/nikki-rs/mixin.js
+msgid "duplicate in this file"
+msgstr "文件内重复"
+
+#: luci-app-nikki-rs/htdocs/luci-static/resources/view/nikki-rs/mixin.js
+msgid "Select at least one node to import."
+msgstr "请至少选择一个要导入的节点。"
+
+#: luci-app-nikki-rs/htdocs/luci-static/resources/view/nikki-rs/mixin.js
+msgid "No new nodes were imported."
+msgstr "未导入新节点。"
+
+#: luci-app-nikki-rs/htdocs/luci-static/resources/view/nikki-rs/mixin.js
+msgid "Imported nodes: "
+msgstr "已导入节点："
+
+#: luci-app-nikki-rs/htdocs/luci-static/resources/view/nikki-rs/mixin.js
+msgid "renamed: "
+msgstr "重命名："
+
+#: luci-app-nikki-rs/htdocs/luci-static/resources/view/nikki-rs/mixin.js
+msgid "skipped: "
+msgstr "已跳过："
+
+#: luci-app-nikki-rs/htdocs/luci-static/resources/view/nikki-rs/mixin.js
+msgid "Node import failed: "
+msgstr "导入节点失败："
+
+#: luci-app-nikki-rs/htdocs/luci-static/resources/view/nikki-rs/mixin.js
+msgid "Save the Mixin page and apply to activate the imported nodes."
+msgstr "请保存 Mixin 页面并应用以启用导入的节点。"
+
+#: luci-app-nikki-rs/htdocs/luci-static/resources/view/nikki-rs/mixin.js
+msgid "The file exceeds the 2 MiB import limit."
+msgstr "文件超过 2 MiB 的导入限制。"
+
+#: luci-app-nikki-rs/htdocs/luci-static/resources/view/nikki-rs/mixin.js
+msgid "Could not read the selected file."
+msgstr "无法读取所选文件。"
+
+#: luci-app-nikki-rs/htdocs/luci-static/resources/view/nikki-rs/mixin.js
+msgid "Loading…"
+msgstr "加载中…"
+
+#: luci-app-nikki-rs/htdocs/luci-static/resources/view/nikki-rs/mixin.js
+msgid "Saving…"
+msgstr "保存中…"
+
+#: luci-app-nikki-rs/htdocs/luci-static/resources/view/nikki-rs/mixin.js
+msgid "Provide a node link or a YAML configuration."
+msgstr "请提供节点链接或 YAML 配置。"

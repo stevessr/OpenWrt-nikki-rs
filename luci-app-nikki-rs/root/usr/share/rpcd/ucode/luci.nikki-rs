@@ -266,6 +266,133 @@ function profile_rule_import() {
     };
 }
 
+
+// Enumerate Clash/mihomo profile and subscription files that the Mixin node
+// importer can read. Only plain file names inside the fixed directories are
+// listed; anything else is skipped instead of being passed to the shell.
+function importable_config_list() {
+    const result = { success: true, items: [] };
+    const dirs = [
+        [ '/etc/nikki-rs/profiles', 'profile' ],
+        [ '/etc/nikki-rs/subscriptions', 'subscription' ]
+    ];
+
+    for (let i = 0; i < length(dirs); i++) {
+        const dir = dirs[i][0];
+        const kind = dirs[i][1];
+        // No "total"-line skip: ls omits that header for a single match and
+        // the path prefix check below rejects anything that is not a file.
+        const proc = popen("ls -lt " + dir + "/*.yaml " + dir + "/*.yml 2>/dev/null | awk '{ print $5, $NF }'");
+        if (!proc) continue;
+        const output = proc.read('all');
+        proc.close();
+
+        const lines = split(trim(output ?? ''), '\n');
+        for (let j = 0; j < length(lines) && length(result.items) < 200; j++) {
+            const line = trim(lines[j]);
+            if (length(line) == 0) continue;
+            const fields = split(line, ' ');
+            if (length(fields) < 2) continue;
+            const path = fields[length(fields) - 1];
+            if (index(path, dir + '/') != 0) continue;
+            const name = substr(path, length(dir) + 1);
+            if (length(name) == 0 || index(name, '/') >= 0) continue;
+            if (match(name, /^[a-zA-Z0-9_.-]+\.(yaml|yml)$/) == null) continue;
+            const size = match(fields[0], /^[0-9]+$/) != null ? +fields[0] : 0;
+            push(result.items, { kind: kind, name: name, path: path, size: size });
+        }
+    }
+
+    return result;
+}
+
+// Extract the proxies list of a Clash/mihomo YAML document through yq so the
+// browser receives plain JSON. Link-list entries are returned separately and
+// are parsed by the existing share-link parser in the browser. Content always
+// reaches yq through a server-generated temporary file, never the shell.
+function extract_config_proxies(req) {
+    const req_path = req.args?.path;
+    const req_content = req.args?.content;
+    let content = null;
+    let label = 'content';
+
+    if (type(req_path) == 'string' && length(req_path) > 0) {
+        if (!editor_path_valid(req_path))
+            return { success: false, error: 'Unsupported configuration path' };
+        if (!access(req_path, 'r'))
+            return { success: false, error: 'Configuration file is missing or unreadable' };
+        content = readfile(req_path);
+        label = 'file';
+    } else if (type(req_content) == 'string' && length(trim(req_content)) > 0) {
+        content = req_content;
+    } else {
+        return { success: false, error: 'No configuration content supplied' };
+    }
+
+    if (type(content) != 'string' || length(content) > 2097152)
+        return { success: false, error: 'Configuration exceeds the 2 MiB import limit' };
+
+    const stage = staged_editor_content(content);
+    if (!stage) return { success: false, error: 'Invalid or oversized content' };
+
+    const proc = popen("yq -M -p yaml -o json '.proxies // []' " + stage);
+    let parsed = null;
+    if (proc) {
+        const output = proc.read('all');
+        proc.close();
+        if (type(output) == 'string' && length(output) > 0 && length(output) <= 4194304) {
+            try { parsed = json(output); } catch (e) { parsed = null; }
+        }
+    }
+    unlink(stage);
+
+    if (parsed == null)
+        return { success: false, error: 'Could not parse the configuration as YAML' };
+
+    const entries = [];
+    if (type(parsed) == 'array') {
+        for (let i = 0; i < length(parsed); i++) push(entries, parsed[i]);
+    } else if (type(parsed) == 'object') {
+        for (let name in parsed) {
+            if (type(parsed[name]) == 'object') {
+                if (type(parsed[name].name) != 'string' || length(parsed[name].name) == 0)
+                    parsed[name].name = name;
+                push(entries, parsed[name]);
+            }
+        }
+    } else {
+        return { success: false, error: 'The configuration does not contain a proxies list' };
+    }
+
+    const proxies = [];
+    const links = [];
+    let total = 0;
+    let truncated = false;
+    let bytes = 0;
+
+    for (let i = 0; i < length(entries); i++) {
+        const entry = entries[i];
+        if (type(entry) == 'string') {
+            total++;
+            if (match(trim(entry), /^(anytls|vless|vmess|ss|ssr|trojan|hysteria2|hy2|tuic):\/\//) == null)
+                continue;
+            if (length(links) >= 500) { truncated = true; continue; }
+            push(links, trim(entry));
+            continue;
+        }
+        if (type(entry) != 'object' || entry == null) continue;
+        total++;
+        if (length(proxies) >= 500) { truncated = true; continue; }
+        const encoded = sprintf('%J', entry);
+        if (bytes + length(encoded) > 786432) { truncated = true; break; }
+        bytes += length(encoded);
+        push(proxies, entry);
+    }
+
+    return { success: true, proxies: proxies, links: links, total: total,
+        truncated: truncated, source: label };
+}
+
 const methods = {
 	version: {
 		call: function() {
@@ -952,6 +1079,18 @@ const methods = {
     profile_rule_import: {
         call: function() {
             return profile_rule_import();
+        }
+    },
+
+    list_importable_configs: {
+        call: function() {
+            return importable_config_list();
+        }
+    },
+    extract_config_proxies: {
+        args: { path: 'path', content: 'content' },
+        call: function(req) {
+            return extract_config_proxies(req);
         }
     },
     save_config: {

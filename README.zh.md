@@ -127,6 +127,7 @@ uci commit dhcp
 
 - **Mixin Config**：继续管理端口、DNS/DNS2、TUN、嗅探、Geo、规则与规则提供者；Proxy Config 与 eBPF Config 保持原有职责。
 - **Additional Settings**：只提供绑定地址、路由标记、三项 profile 状态缓存与 TCP 缓冲区六项补充设置。选择“Unmodified”删除相应 YAML 覆写并恢复继承；只提交实际修改字段。旧版本保存的其他覆写不会被自动删除，仍可在 Advanced Config 中检查。
+- **Mixin Config → Proxy Node Config**：可从路由器上已有的其他 Clash/mihomo 配置文件或订阅、上传的 YAML 文件，或粘贴的 YAML/分享链接中导入节点。弹窗先预览节点、自动处理重名，再把所选节点加入可编辑的代理节点。
 - **Local Collections**：用原生可排序表格管理自定义策略组、独立入站监听器与通用代理提供者。支持新增、复制、删除及弹窗编辑。规则提供者使用 Mixin Config，不再重复提供第二套表单。
 - **Advanced Config**：保留各模块 YAML 编辑、预览、内核测试、影响分析、版本备份和安全应用。复杂扩展字段也可在集合条目的 **Additional fields (JSON)** 中编辑；普通表单修改会保留未显示字段。
 

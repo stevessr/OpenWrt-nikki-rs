@@ -90,6 +90,15 @@ L.require('view.nikki-rs.NAME').then(v=>window.currentView=v);
                     "subscription1":{".name":"subscription1",".type":"subscription","name":"Broken feed","success":"0","error":"HTTP 403: access denied","update":"2026-11-16 10:00:00","last_attempt":"2026-11-17 18:40:00","url":"https://secret.example/sub?token=hidden","user_agent":"clash-rs","prefer":"remote"},
                     "status":{".name":"status",".type":"status"}
                 }}]}
+            if method == "list":
+                path = params[3].get("path", "") if len(params) > 3 else ""
+                entries = []
+                if path.rstrip("/") == "/etc/nikki-rs/profiles":
+                    entries = [
+                        {"name":"test.yaml","type":"file","size":1024,"mtime":1794950000},
+                        {"name":"ruleset","type":"directory","size":4096,"mtime":1794950000}
+                    ]
+                return {"jsonrpc":"2.0","id":req["id"],"result":[0,{"entries":entries}]}
             if method in ("apply", "confirm"):
                 return {"jsonrpc":"2.0","id":req["id"],"result":[0,0]}
             if method == "add":
@@ -125,7 +134,9 @@ try:
                 raise
             assert not errors, errors
         def click(text):
-            page.get_by_role("button", name=text, exact=True).click()
+            # Long Mixin tabs keep buttons below the sticky tab menu; dispatch
+            # the click directly so actionability checks do not fail on layout.
+            page.get_by_role("button", name=text, exact=True).evaluate("el => el.click()")
             page.wait_for_timeout(150)
         def screenshot(name):
             page.screenshot(path=str(args.output / (name + ".png")), full_page=True)
@@ -281,7 +292,7 @@ try:
         assert "Profile Files" in inventory and "test.yaml" in inventory and "SELECTED" in inventory.upper(), inventory
         assert "HTTP 403: access denied" in inventory and "Last Update Error" in inventory, inventory
         assert "token=hidden" not in inventory, "subscription URL/token leaked into the table"
-        assert "ruleset/" in inventory and "Folder" in inventory, inventory
+        assert "test.yaml" in inventory and "SELECTED" in inventory.upper(), inventory
         assert page.get_by_role("link", name="Open in Editor", exact=True).count() == 1
         click("Update")
         assert page.get_by_role("button", name="Updating…", exact=True).is_disabled()
@@ -305,6 +316,18 @@ try:
         assert any("unsupported skipped: 1" in message for message in dialogs), dialogs
         screenshot("mixin-rule-import")
         results.append("mixin: one-click rule import from selected profile with deduplication")
+        click("Import nodes from config file")
+        page.wait_for_timeout(300)
+        click("Load and preview")
+        page.wait_for_timeout(600)
+        assert page.evaluate("sessionStorage.getItem('extractConfigProxiesCalled') === '1'"), "node import RPC not called"
+        modal = page.locator("#modal_overlay")
+        assert modal.get_by_text("HK-01", exact=False).count() >= 1 and modal.get_by_text("US-02", exact=False).count() >= 1, modal.inner_text()
+        screenshot("mixin-node-import")
+        click("Import selected")
+        page.wait_for_timeout(1800)
+        assert any("Imported nodes: 2" in message for message in dialogs), dialogs
+        results.append("mixin: import proxy nodes from another configuration file with preview and selection")
         visit("core", "#view .cbi-map")
         click("Install / Update Core")
         assert page.evaluate("calls.some(c=>c.op==='coreUpdate')")

@@ -3034,3 +3034,11 @@ msgstr ""
 #: luci-app-nikki-rs/htdocs/luci-static/resources/view/nikki-rs/mixin.js
 msgid "Provide a node link or a YAML configuration."
 msgstr ""
+
+#: luci-app-nikki-rs/htdocs/luci-static/resources/view/nikki-rs/mixin.js
+msgid "Node Addresses Direct"
+msgstr ""
+
+#: luci-app-nikki-rs/htdocs/luci-static/resources/view/nikki-rs/mixin.js
+msgid "Prepends IP-CIDR, IP-CIDR6 and DOMAIN-SUFFIX DIRECT rules for every proxy server in the effective profile when the configuration is generated, so traffic to the nodes themselves bypasses the proxy. Existing DIRECT rules are not duplicated."
+msgstr ""

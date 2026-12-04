@@ -1750,6 +1750,11 @@ return view.extend({
         o = s.taboption('rule', form.Flag, 'rule', _('Append Rule'));
         o.rmempty = false;
 
+        o = s.taboption('rule', form.Flag, 'proxy_node_direct', _('Node Addresses Direct'));
+        o.rmempty = false;
+        o.default = '1';
+        o.description = _('Prepends IP-CIDR, IP-CIDR6 and DOMAIN-SUFFIX DIRECT rules for every proxy server in the effective profile when the configuration is generated, so traffic to the nodes themselves bypasses the proxy. Existing DIRECT rules are not duplicated.');
+
         o = s.taboption('rule', form.Button, '_import_profile_rules', _('Import rules from selected profile'));
         o.inputstyle = 'action';
         o.description = _('Saves pending Mixin changes, appends rules from the profile file selected in App Config, and skips duplicates. Applying the import may restart Nikki RS.');

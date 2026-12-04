@@ -1643,3 +1643,11 @@ msgstr "Сохранение…"
 #: luci-app-nikki-rs/htdocs/luci-static/resources/view/nikki-rs/mixin.js
 msgid "Provide a node link or a YAML configuration."
 msgstr "Укажите ссылку на узел или конфигурацию YAML."
+
+#: luci-app-nikki-rs/htdocs/luci-static/resources/view/nikki-rs/mixin.js
+msgid "Node Addresses Direct"
+msgstr "Прямое подключение к адресам узлов"
+
+#: luci-app-nikki-rs/htdocs/luci-static/resources/view/nikki-rs/mixin.js
+msgid "Prepends IP-CIDR, IP-CIDR6 and DOMAIN-SUFFIX DIRECT rules for every proxy server in the effective profile when the configuration is generated, so traffic to the nodes themselves bypasses the proxy. Existing DIRECT rules are not duplicated."
+msgstr "При генерации конфигурации добавляет в начало правила DIRECT IP-CIDR, IP-CIDR6 и DOMAIN-SUFFIX для каждого прокси-сервера в итоговом профиле, чтобы трафик к самим узлам шёл напрямую. Существующие правила DIRECT не дублируются."

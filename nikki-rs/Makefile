@@ -70,6 +70,7 @@ define Package/nikki-rs/install
 
 	$(INSTALL_BIN) $(CURDIR)/files/ucode/include.uc $(1)/etc/nikki-rs/ucode/include.uc
 	$(INSTALL_BIN) $(CURDIR)/files/ucode/mixin.uc $(1)/etc/nikki-rs/ucode/mixin.uc
+	$(INSTALL_BIN) $(CURDIR)/files/ucode/proxy-direct.uc $(1)/etc/nikki-rs/ucode/proxy-direct.uc
 	$(INSTALL_BIN) $(CURDIR)/files/ucode/geodata-plan.uc $(1)/etc/nikki-rs/ucode/geodata-plan.uc
 	$(INSTALL_BIN) $(CURDIR)/files/ucode/geodata-validate.uc $(1)/etc/nikki-rs/ucode/geodata-validate.uc
 	$(INSTALL_BIN) $(CURDIR)/files/ucode/hijack.ut $(1)/etc/nikki-rs/ucode/hijack.ut

@@ -157,6 +157,11 @@ duplicating Mixin Config:
   Clash/mihomo profile or subscription already on the router, an uploaded YAML
   file, or pasted YAML/link lists. The dialog previews every node, renames
   duplicates and appends the selected nodes as editable proxy nodes.
+- **Mixin Config → Rule Config → Node Addresses Direct** prepends IP-CIDR,
+  IP-CIDR6 and DOMAIN-SUFFIX DIRECT rules for every proxy server in the
+  effective profile, so traffic to the nodes themselves bypasses the proxy.
+  Rules already present are not duplicated; disable the toggle to keep the
+  profile unchanged.
 - **Local Collections** uses native GridSection tables and edit dialogs for local
   proxy groups, listeners and generic proxy providers. Extension properties are
   retained and editable under **Additional fields (JSON)**.

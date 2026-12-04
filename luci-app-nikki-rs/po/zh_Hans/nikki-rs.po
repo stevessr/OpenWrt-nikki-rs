@@ -3396,3 +3396,11 @@ msgstr "保存中…"
 #: luci-app-nikki-rs/htdocs/luci-static/resources/view/nikki-rs/mixin.js
 msgid "Provide a node link or a YAML configuration."
 msgstr "请提供节点链接或 YAML 配置。"
+
+#: luci-app-nikki-rs/htdocs/luci-static/resources/view/nikki-rs/mixin.js
+msgid "Node Addresses Direct"
+msgstr "节点地址直连"
+
+#: luci-app-nikki-rs/htdocs/luci-static/resources/view/nikki-rs/mixin.js
+msgid "Prepends IP-CIDR, IP-CIDR6 and DOMAIN-SUFFIX DIRECT rules for every proxy server in the effective profile when the configuration is generated, so traffic to the nodes themselves bypasses the proxy. Existing DIRECT rules are not duplicated."
+msgstr "生成配置时，为最终配置中的每个代理服务器地址在最前面添加 IP-CIDR、IP-CIDR6 和 DOMAIN-SUFFIX 直连规则，使访问节点本身的流量绕过代理。已存在的直连规则不会重复添加。"

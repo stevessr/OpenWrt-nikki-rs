@@ -121,7 +121,7 @@ mixin_profile() (
 	# effective profile (profile nodes, appended nodes and overrides).
 	local node_direct; config_get_bool node_direct "mixin" "proxy_node_direct" 1
 	if [ "$node_direct" = 1 ] && [ -f "$PROXY_DIRECT_UC" ]; then
-		ucode -S "$PROXY_DIRECT_UC" "$RUN_PROFILE_PATH" 2>> "$APP_LOG_PATH" || log "Mixin" "Node address DIRECT rules were skipped."
+		ucode -S "$PROXY_DIRECT_UC" "$RUN_PROFILE_PATH" "$mixin_tmpdir/direct-rules.json" 2>> "$APP_LOG_PATH" || log "Mixin" "Node address DIRECT rules were skipped."
 	fi
 	if [ "$ebpf_enabled" = 1 ]; then
 		log "Mixin" "eBPF is enabled: disabling TUN and removing TUN listeners in the effective profile."

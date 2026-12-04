@@ -9,6 +9,9 @@ import { popen, readfile, writefile, unlink, access } from 'fs';
 // rules win over every other rule, including MATCH rules.
 
 const path = ARGV[0] ?? '';
+// Temporary payload path; the init script passes its per-run workspace so
+// concurrent preview/start runs cannot collide.
+const temp = ARGV[1] ?? sprintf('/tmp/nikki-direct-%d.json', time());
 
 if (length(path) == 0 || !access(path, 'r'))
 	exit(1);
@@ -117,7 +120,6 @@ for (let server in servers) {
 if (length(rules) == 0)
 	exit(0);
 
-const temp = sprintf('/tmp/nikki-direct-%d.json', time());
 const payload = writefile(temp, sprintf('%J', rules));
 if (payload == null) exit(1);
 

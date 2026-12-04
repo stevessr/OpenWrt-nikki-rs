@@ -3048,6 +3048,30 @@ msgstr "刷新状态"
 msgid "Update log"
 msgstr "更新日志"
 
+msgid "GeoData Lifecycle"
+msgstr "GeoData 生命週期"
+
+msgid "Automatic (effective configuration)"
+msgstr "自動（依最終生效設定）"
+
+msgid "Local files only"
+msgstr "僅使用本地檔案"
+
+msgid "Let the core manage databases"
+msgstr "交由核心管理資料庫"
+
+msgid "Automatic mode resolves the final profile, including Core Only, and prepares only required databases. Remote sources use separate validated caches; local files are not overwritten."
+msgstr "自動模式解析最終設定（包含 Core Only），僅準備必要資料庫。不同下載來源使用獨立且已驗證的快取，不覆寫本地檔案。"
+
+msgid "GeoData Check Interval (seconds)"
+msgstr "GeoData 檢查間隔（秒）"
+
+msgid "Checked on startup or explicit update, not by a new timer. Failed refreshes keep only a validated cache from the same source."
+msgstr "於啟動或手動更新時檢查，不新增排程。更新失敗時僅保留相同來源的已驗證快取。"
+
+msgid "Overwrite controls profile composition, not the lifecycle. When disabled, database settings are inherited from the profile or Advanced Config."
+msgstr "覆寫開關僅控制設定合併，不控制檔案生命週期。停用時繼承訂閱或進階設定中的資料庫選項。"
+
 #: luci-app-nikki-rs/htdocs/luci-static/resources/view/nikki-rs/mixin.js
 msgid "Import nodes from config file"
 msgstr "從設定檔匯入節點"

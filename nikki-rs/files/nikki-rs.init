@@ -14,6 +14,7 @@ extra_command 'update_rule_provider' 'Update rule provider by section id'
 extra_command 'update_china_mainland_ip' 'Update China Mainland IP list'
 extra_command 'update_china_mainland_ip6' 'Update China Mainland IP6 list'
 extra_command 'clear_logs' 'Clear logs if size exceeds the limit'
+extra_command 'update_geodata' 'Download or refresh GeoIP/GeoSite databases'
 extra_command 'preview_profile' 'Compose an effective profile for a candidate file without starting the service'
 
 boot_func() {
@@ -335,6 +336,12 @@ start_service() {
 			log "App" "Exit."
 			return 1
 		fi
+	fi
+	# Read the final profile (including Core Only), not inactive UCI overwrite values.
+	if ! "$SH_DIR/geodata-manager.sh" ensure "$RUN_PROFILE_PATH"; then
+		log "GeoData" "Failed to prepare the configured geo databases."
+		log "App" "Exit."
+		return 1
 	fi
 	# check profile
 	if [ "$core_only" = 0 ] && [ "$proxy_enabled" = 1 ] && [ "$ebpf_enabled" = 0 ]; then
@@ -1029,6 +1036,10 @@ update_rule_provider() {
 		config_foreach update_rule_provider_section "rule_provider"
 	fi
 	uci_commit "nikki-rs"
+}
+
+update_geodata() {
+	"$SH_DIR/geodata-manager.sh" update "$RUN_PROFILE_PATH"
 }
 
 update_china_mainland_ip() {

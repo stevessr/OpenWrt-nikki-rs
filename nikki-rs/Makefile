@@ -3,7 +3,7 @@ include $(TOPDIR)/rules.mk
 PKG_NAME:=nikki-rs
 
 PKG_VERSION:=1.0.8
-PKG_RELEASE:=1
+PKG_RELEASE:=2
 
 
 PKG_LICENSE:=GPL3.0+
@@ -16,7 +16,7 @@ define Package/nikki-rs
   CATEGORY:=Network
   TITLE:=Transparent Proxy with clash-rs on OpenWrt.
   URL:=https://github.com/nikkinikki-org
-  DEPENDS:=+ca-bundle curl +yq firewall4 +ip-full +kmod-inet-diag +kmod-nft-socket +kmod-nft-tproxy +kmod-tun +kmod-dummy +clash-rs
+  DEPENDS:=+ca-bundle curl +yq +ucode +ucode-mod-fs firewall4 +ip-full +kmod-inet-diag +kmod-nft-socket +kmod-nft-tproxy +kmod-tun +kmod-dummy +clash-rs
 endef
 
 define Package/nikki-rs/conffiles
@@ -60,6 +60,7 @@ define Package/nikki-rs/install
 	$(INSTALL_DIR) $(1)/etc/nikki-rs/providers/rule
 	$(INSTALL_DIR) $(1)/etc/nikki-rs/providers/proxy
 	$(INSTALL_DIR) $(1)/etc/nikki-rs/run
+	$(INSTALL_DIR) $(1)/etc/nikki-rs/geodata
 	$(INSTALL_DIR) $(1)/etc/nikki-rs/run/providers
 	$(INSTALL_DIR) $(1)/etc/nikki-rs/run/providers/rule
 	$(INSTALL_DIR) $(1)/etc/nikki-rs/run/providers/proxy
@@ -69,6 +70,8 @@ define Package/nikki-rs/install
 
 	$(INSTALL_BIN) $(CURDIR)/files/ucode/include.uc $(1)/etc/nikki-rs/ucode/include.uc
 	$(INSTALL_BIN) $(CURDIR)/files/ucode/mixin.uc $(1)/etc/nikki-rs/ucode/mixin.uc
+	$(INSTALL_BIN) $(CURDIR)/files/ucode/geodata-plan.uc $(1)/etc/nikki-rs/ucode/geodata-plan.uc
+	$(INSTALL_BIN) $(CURDIR)/files/ucode/geodata-validate.uc $(1)/etc/nikki-rs/ucode/geodata-validate.uc
 	$(INSTALL_BIN) $(CURDIR)/files/ucode/hijack.ut $(1)/etc/nikki-rs/ucode/hijack.ut
 
 	$(INSTALL_BIN) $(CURDIR)/files/scripts/include.sh $(1)/etc/nikki-rs/scripts/include.sh
@@ -83,6 +86,7 @@ define Package/nikki-rs/install
 	$(INSTALL_BIN) $(CURDIR)/files/scripts/collections-manager.sh $(1)/etc/nikki-rs/scripts/collections-manager.sh
 	$(INSTALL_DATA) $(CURDIR)/files/schema/settings.json $(1)/etc/nikki-rs/schema/settings.json
 	$(INSTALL_BIN) $(CURDIR)/files/scripts/rules-manager.sh $(1)/etc/nikki-rs/scripts/rules-manager.sh
+	$(INSTALL_BIN) $(CURDIR)/files/scripts/geodata-manager.sh $(1)/etc/nikki-rs/scripts/geodata-manager.sh
 	$(INSTALL_BIN) $(CURDIR)/files/scripts/subscription-job.sh $(1)/etc/nikki-rs/scripts/subscription-job.sh
 	$(INSTALL_BIN) $(CURDIR)/files/scripts/nikki-rule-targets.sh $(1)/etc/nikki-rs/scripts/nikki-rule-targets.sh
 	$(INSTALL_DATA) $(CURDIR)/files/overrides/*.yaml $(1)/etc/nikki-rs/overrides/

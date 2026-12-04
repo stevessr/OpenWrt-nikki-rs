@@ -379,3 +379,30 @@ Nightly 在 OpenWrt 25.12 / SNAPSHOT 的 x86_64 和所有 aarch64 变种归档�
 原生 Rust + SQLite SubBoost RS 已加入自定义模板、订阅源自动刷新与故障退避、逐来源保留成功节点缓存、名称正则筛选、订阅流量元数据和原版 36 个策略组模块（94 条关联规则）。新的策略组默认关闭，可在本地 WebUI 中选择精简、标准、完整预设以避免旧配置自动增加 MRS 下载占用。开发时可使用 SubBoost 仓库的 `rusted/PARITY.md` 检查剩余兼容差距。
 
 GitHub Actions 的 SubBoost Cortex-A53 footprint 工作流持续验证原生 aarch64 musl 二进制大小，并在 ARM64 Linux 测试机上模拟 1000、3000 节点及标准/完整策略组场景；这些结果不等同于 Cortex-A53 物理路由器上的 CPU/内存测量。原生二进制仅作为 25.12/SNAPSHOT 支持架构的 APK 发布，不影响 24.10 IPK 的原有部署。
+
+
+## MMDB / GeoSite 自动生命周期
+
+在 **Mixin Config → GEO Data Config → GeoData 生命周期** 中选择：
+
+- **自动（默认）**：解析订阅、Mixin 和 Advanced Config 合并后的最终配置，Core Only 也按实际配置解析。只准备 GEOIP/IP-ASN/GEOSITE 规则、相关 DNS 过滤或显式数据库字段需要的资源；仅引用 MRS rule-set 不触发 MMDB/GeoSite 下载。
+- **仅本地文件**：只校验配置指定的本地库，不访问网络。相对路径基于核心运行目录；缺失、损坏或类型不符时拒绝启动。
+- **交给内核**：不修改运行配置、不由 Nikki RS 下载，保留 clash-rs 自身行为。
+
+“覆盖 MMDB / GeoSite / ASN 配置”只控制 UCI 配置合并，不是下载开关。未覆盖时继承最终 profile / Advanced Config；自动模式仍可识别缺省 GEOIP 依赖。缺省依赖或默认文件名可使用内置 URL；自定义路径且未配置 URL 时只使用本地文件。
+
+远程库缓存在 `/etc/nikki-rs/geodata/<类型>/<来源哈希>.db`，按**数据库类型 + 来源 URL**隔离（保留业务参数，只移除保留的 `force=true` 更新标志及 HTTP fragment）。换配置不会误用其他来源的库，切回已缓存的来源可复用。运行配置仅引用已校验缓存的绝对路径；原订阅、Mixin、覆写和用户文件不被修改。缓存随 sysupgrade 保留，不自动删除用户库或离线缓存。
+
+格式以 [MaxMind DB 规范](https://maxmind.github.io/MaxMind-DB/)为依据，支持标准无文件头的搜索树、零分隔区和有界元数据指针。缓存验证证明绑定数据 SHA-256、数据库类型及校验器代码 SHA-256；每次使用仍重新计算数据摘要，代码或内容改变会重新校验，避免在低性能路由器上反复解码大库。
+
+在启动、重启和显式内核预检前准备数据库；普通保存、合并预览及 `plan` 不下载。默认 86400 秒间隔只在上述操作时判断，不新增定时任务。支持原始 MMDB、gzip、单库 tar/tar.gz，检查 MMDB 元数据/类型/结构边界及 GeoSite protobuf 结构；下载和解压有大小上限，成功后原子发布。ETag 只用于同源且校验一致的缓存；更新失败只可回退该来源已校验的缓存，首次获取、损坏或换源失败明确报错。
+
+```sh
+# 强制检查当前生效配置引用的数据库（不重启服务）
+/etc/init.d/nikki-rs update_geodata
+# 只展示所需数据库，不下载、不修改配置、不输出订阅 URL
+/etc/nikki-rs/scripts/geodata-manager.sh plan
+```
+
+更新文件后，需重新加载/重启 Nikki RS 才能确保内核的内存数据库已更新。更新锁被占用时返回 busy，不误报成功；若 SIGKILL 遗留锁，先确认记录 PID 已结束再手动清理，不能删除正在工作的锁。
+

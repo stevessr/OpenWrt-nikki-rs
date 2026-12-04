@@ -1476,6 +1476,30 @@ msgstr ""
 msgid "Update log"
 msgstr ""
 
+msgid "GeoData Lifecycle"
+msgstr "Жизненный цикл GeoData"
+
+msgid "Automatic (effective configuration)"
+msgstr "Автоматически (итоговая конфигурация)"
+
+msgid "Local files only"
+msgstr "Только локальные файлы"
+
+msgid "Let the core manage databases"
+msgstr "Управление базами средствами ядра"
+
+msgid "Automatic mode resolves the final profile, including Core Only, and prepares only required databases. Remote sources use separate validated caches; local files are not overwritten."
+msgstr "Автоматический режим анализирует итоговую конфигурацию, включая Core Only. Загружаются только нужные базы; источники используют отдельные проверенные кэши, локальные файлы не перезаписываются."
+
+msgid "GeoData Check Interval (seconds)"
+msgstr "Интервал проверки GeoData (секунды)"
+
+msgid "Checked on startup or explicit update, not by a new timer. Failed refreshes keep only a validated cache from the same source."
+msgstr "Проверка при запуске или ручном обновлении, без нового таймера. При ошибке сохраняется только проверенный кэш того же источника."
+
+msgid "Overwrite controls profile composition, not the lifecycle. When disabled, database settings are inherited from the profile or Advanced Config."
+msgstr "Переключатель переопределения управляет слиянием конфигурации, а не жизненным циклом. При отключении параметры наследуются из профиля или Advanced Config."
+
 #: luci-app-nikki-rs/htdocs/luci-static/resources/view/nikki-rs/mixin.js
 msgid "Import nodes from config file"
 msgstr "Импортировать узлы из файла конфигурации"

@@ -36,9 +36,39 @@ jobs:
         with:
           files: release/*.tar.gz
 
+  feed-ready:
+    runs-on: ubuntu-latest
+    outputs:
+      ready: ${{ steps.check.outputs.ready }}
+      branch: ${{ steps.check.outputs.branch }}
+    steps:
+      - name: Check feed publishing configuration
+        id: check
+        env:
+          KEY_BUILD_PUB: ${{ secrets.KEY_BUILD_PUB }}
+          PUBLIC_KEY: ${{ secrets.PUBLIC_KEY }}
+          FEED_PAGES_BRANCH: ${{ vars.FEED_PAGES_BRANCH }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          if [ -n "$KEY_BUILD_PUB" ] && [ -n "$PUBLIC_KEY" ] && \
+             [ -n "$CLOUDFLARE_ACCOUNT_ID" ] && [ -n "$CLOUDFLARE_API_TOKEN" ]; then
+            echo 'ready=wrangler' >> "$GITHUB_OUTPUT"
+            echo 'branch=' >> "$GITHUB_OUTPUT"
+          elif [ -n "$FEED_PAGES_BRANCH" ]; then
+            # Cloudflare Pages is connected through the GitHub OAuth app and
+            # deploys the repository branch named by FEED_PAGES_BRANCH.
+            echo 'ready=branch' >> "$GITHUB_OUTPUT"
+            echo "branch=$FEED_PAGES_BRANCH" >> "$GITHUB_OUTPUT"
+          else
+            echo 'ready=false' >> "$GITHUB_OUTPUT"
+            echo 'branch=' >> "$GITHUB_OUTPUT"
+            echo '::notice::Package feed publishing skipped: configure Cloudflare secrets or set the FEED_PAGES_BRANCH variable for the Pages Git integration.'
+          fi
+
   feed:
-    needs: [packages, release]
-    if: ${{ !cancelled() && needs.packages.result == 'success' && (needs.release.result == 'success' || needs.release.result == 'skipped') }}
+    needs: [packages, release, feed-ready]
+    if: ${{ needs.feed-ready.outputs.ready != 'false' && !cancelled() && needs.packages.result == 'success' && (needs.release.result == 'success' || needs.release.result == 'skipped') }}
     name: feed
     runs-on: ubuntu-latest
 
@@ -48,11 +78,11 @@ jobs:
         with:
           pattern: feed_nikki_rs_*
           merge-multiple: true
-      
+
       - name: uncompress
         run: |
           for file in feed_nikki_rs_*.tar.gz; do tar -x -z -f "$file"; done
-      
+
       - name: prepare
         run: |
           echo "${{ secrets.KEY_BUILD_PUB }}" > public/key-build.pub
@@ -60,7 +90,41 @@ jobs:
           tree --dirsfirst --sort name -P '*.apk|*.ipk' --prune --noreport -H "" -T "Nikki RS Feed" --charset utf-8 -o public/index.html public
           sed -i '/<p class="VERSION">/,/<\/p>/d' public/index.html
 
+      - name: Save feed tree before checkout
+        if: needs.feed-ready.outputs.ready == 'branch'
+        run: |
+          mkdir -p "$RUNNER_TEMP/nikki-rs-feed"
+          cp -a public "$RUNNER_TEMP/nikki-rs-feed/public"
+
+      - name: Checkout for feed publishing
+        if: needs.feed-ready.outputs.ready == 'branch'
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: true
+
+      - name: Push feed to the Pages branch
+        if: needs.feed-ready.outputs.ready == 'branch'
+        env:
+          BRANCH: ${{ needs.feed-ready.outputs.branch }}
+          KEY_BUILD_PUB: ${{ secrets.KEY_BUILD_PUB }}
+          PUBLIC_KEY: ${{ secrets.PUBLIC_KEY }}
+        run: |
+          set -euo pipefail
+          git config user.name 'nikki-rs-feed-bot'
+          git config user.email 'nikki-rs-feed-bot@users.noreply.github.com'
+          # Restore the generated site after checkout changed the workspace.
+          git switch --orphan "$BRANCH"
+          rm -rf public key-build.pub public-key.pem
+          cp -a "$RUNNER_TEMP/nikki-rs-feed/public" ./public
+          printf '%s\n' "$KEY_BUILD_PUB" > key-build.pub
+          printf '%s\n' "$PUBLIC_KEY" > public-key.pem
+          git add -f public key-build.pub public-key.pem
+          git commit --quiet -m "Publish package feed for ${GITHUB_REF_NAME:-main}"
+          git push --force origin "$BRANCH"
+          echo "Feed commit: $(git rev-parse HEAD)"
+
       - name: feed
+        if: needs.feed-ready.outputs.ready == 'wrangler'
         uses: cloudflare/wrangler-action@v4
         with:
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}

@@ -2,6 +2,11 @@ name: build-packages
 
 on:
   workflow_dispatch:
+    inputs:
+      nightly:
+        description: Stamp date-based nightly package revisions
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -12,3 +17,4 @@ jobs:
     with:
       upload_feed: false
       artifact_retention_days: 1
+      nightly: ${{ inputs.nightly }}

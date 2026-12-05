@@ -333,6 +333,26 @@ class GeodataManagerTest(unittest.TestCase):
         self.ensure(ok=False)
         self.assertEqual(list(outside.iterdir()), [])
 
+    def test_symlinked_tmp_parent_is_resolved(self):
+        # OpenWrt exposes /var as a symlink to /tmp; the runtime root must work
+        # through that platform alias instead of failing the component check.
+        alias = self.home / 'var'
+        alias.symlink_to(self.home, target_is_directory=True)
+        self.env['NIKKI_TMP_DIR'] = str(alias / 'tmp')
+        self.remote(self.route('/country.mmdb', make_mmdb()))
+        self.ensure()
+        self.assertEqual(self.selected().read_bytes(), make_mmdb())
+
+    def test_symlinked_work_directory_is_rejected(self):
+        target = self.home / 'real-tmp'
+        target.mkdir()
+        link = self.home / 'tmp-link'
+        link.symlink_to(target, target_is_directory=True)
+        self.env['NIKKI_TMP_DIR'] = str(link)
+        self.remote(self.route('/country.mmdb', make_mmdb()))
+        self.ensure(ok=False)
+        self.assertEqual(self.server.hits, [])
+
     def test_empty_lock_is_not_stolen(self):
         self.work.mkdir()
         lock = self.work / 'geodata.lock'

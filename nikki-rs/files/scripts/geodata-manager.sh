@@ -8,6 +8,11 @@ HOME_DIR="${NIKKI_HOME_DIR:-/etc/nikki-rs}"
 RUN_DIR="${NIKKI_RUN_DIR:-$HOME_DIR/run}"
 DATA_DIR="${NIKKI_GEODATA_DIR:-$HOME_DIR/geodata}"
 TMP_DIR="${NIKKI_TMP_DIR:-/var/run/nikki-rs}"
+# OpenWrt exposes /var as a symlink to /tmp. Resolve the runtime root before the
+# symlink component check so the platform's own alias is not treated as an
+# attack; a symlinked final component is still refused.
+[ ! -L "$TMP_DIR" ] || { printf '[GeoData] Unsafe work directory\n' >&2; exit 1; }
+TMP_DIR=$(readlink -f "$TMP_DIR" 2>/dev/null) || { printf '[GeoData] Unsafe work directory\n' >&2; exit 1; }
 APP_LOG="${NIKKI_APP_LOG:-/var/log/nikki-rs/app.log}"
 UCODE="${NIKKI_UCODE:-ucode}"
 UCODE_DIR="${NIKKI_UCODE_DIR:-$HOME_DIR/ucode}"

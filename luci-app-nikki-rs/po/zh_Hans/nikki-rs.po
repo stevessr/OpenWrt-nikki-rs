@@ -3404,3 +3404,52 @@ msgstr "节点地址直连"
 #: luci-app-nikki-rs/htdocs/luci-static/resources/view/nikki-rs/mixin.js
 msgid "Prepends IP-CIDR, IP-CIDR6 and DOMAIN-SUFFIX DIRECT rules for every proxy server in the effective profile when the configuration is generated, so traffic to the nodes themselves bypasses the proxy. Existing DIRECT rules are not duplicated."
 msgstr "生成配置时，为最终配置中的每个代理服务器地址在最前面添加 IP-CIDR、IP-CIDR6 和 DOMAIN-SUFFIX 直连规则，使访问节点本身的流量绕过代理。已存在的直连规则不会重复添加。"
+
+#: luci-app-nikki-rs/htdocs/luci-static/resources/view/nikki-rs/ebpf.js
+msgid "eBPF Watchdog"
+msgstr "eBPF 看门狗"
+
+msgid "When eBPF is enabled, probe LAN connectivity through a dedicated probe namespace. Restart clash-rs after repeated failures; disable Nikki RS when the restart limit is exceeded."
+msgstr "启用 eBPF 时通过独立探测命名空间检测局域网连通性；连续失败后自动重启 clash-rs，超过重启次数限制后关闭 Nikki RS。"
+
+msgid "Probe Interval (seconds)"
+msgstr "探测间隔（秒）"
+
+msgid "Seconds between connectivity probes. Default 30."
+msgstr "两次连通性探测之间的间隔，默认 30 秒。"
+
+msgid "Probe Timeout (seconds)"
+msgstr "探测超时（秒）"
+
+msgid "Maximum time for each probe request. Default 5."
+msgstr "单次探测请求的最长时间，默认 5 秒。"
+
+msgid "Failure Threshold"
+msgstr "失败阈值"
+
+msgid "Consecutive failed probes before restarting clash-rs. Default 3."
+msgstr "连续探测失败多少次后重启 clash-rs，默认 3 次。"
+
+msgid "Max Restarts"
+msgstr "最大重启次数"
+
+msgid "Maximum automatic clash-rs restarts within the restart window; exceeding this disables Nikki RS. Default 3."
+msgstr "重启统计窗口内允许自动重启 clash-rs 的最大次数；超过后关闭 Nikki RS，默认 3 次。"
+
+msgid "Restart Window (seconds)"
+msgstr "重启统计窗口（秒）"
+
+msgid "Restart attempts older than this window are forgotten. Default 1800."
+msgstr "超过此时间窗口的重启记录会被清除，默认 1800 秒。"
+
+msgid "Probe URL"
+msgstr "探测 URL"
+
+msgid "HTTP(S) URL checked through eBPF from the probe namespace. Default http://223.5.5.5/"
+msgstr "从探测命名空间经 eBPF 访问的 HTTP(S) URL，默认 http://223.5.5.5/"
+
+msgid "Probe IP (optional)"
+msgstr "探测 IP（可选）"
+
+msgid "Static IPv4 address for the probe veth. Leave empty to auto-select an unused address on a /24 LAN."
+msgstr "探测 veth 的静态 IPv4 地址；留空则在 /24 局域网自动选择空闲地址。"

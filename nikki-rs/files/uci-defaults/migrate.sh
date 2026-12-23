@@ -266,6 +266,19 @@ uci -q del nikki-rs.ebpf.bypass_ips
 uci -q del nikki-rs.ebpf.proxy_ports
 uci -q del nikki-rs.ebpf.proxy_ips
 
+# eBPF watchdog defaults for existing installations.
+section_watchdog=$(uci -q get nikki-rs.watchdog); [ -z "$section_watchdog" ] && {
+	uci set nikki-rs.watchdog=watchdog
+	uci set nikki-rs.watchdog.enabled=1
+	uci set nikki-rs.watchdog.interval=30
+	uci set nikki-rs.watchdog.timeout=5
+	uci set nikki-rs.watchdog.fail_threshold=3
+	uci set nikki-rs.watchdog.max_restarts=3
+	uci set nikki-rs.watchdog.restart_window=1800
+	uci set nikki-rs.watchdog.probe_url='http://223.5.5.5/'
+	uci set nikki-rs.watchdog.probe_ip=''
+}
+
 boot_start=$(uci -q get nikki-rs.config.boot_start); [ -z "$boot_start" ] && uci set nikki-rs.config.boot_start=0
 
 # LAN conntrack classification cache: default on, preserving an explicit opt-out.
@@ -284,5 +297,4 @@ uci commit nikki-rs
 
 # exit with 0
 exit 0
-
 

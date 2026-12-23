@@ -174,6 +174,15 @@ Run `python tests/browser/verify_luci.py --luci /path/to/luci` with Playwright a
 Chromium for real LuCI/Bootstrap rendering with mocked RPC data. This does not
 deploy to or restart a router.
 
+## eBPF network watchdog
+
+When eBPF is enabled and the watchdog is on, Nikki RS creates a dedicated network namespace with a veth attached to the LAN and periodically probes a configured URL (default `http://223.5.5.5/`) as a LAN client to verify the eBPF data path:
+
+- After the configured number of consecutive failures (default 3, every 30 seconds), clash-rs is terminated and procd respawns it so eBPF hooks are reattached.
+- If automatic restarts reach `max_restarts` (default 3) within `restart_window` (default 1800 seconds), the next failure sets `nikki-rs.config.enabled=0` and stops the service instead of restarting indefinitely; re-enable it explicitly.
+- Options live in `nikki-rs.watchdog` and are editable under **eBPF Config → eBPF Watchdog** in LuCI. `probe_ip` is optional and defaults to an unused address on a /24 LAN.
+- The watchdog runs only when eBPF is enabled and `core_only=0`; set `probe_ip` explicitly on non-/24 LANs.
+
 ## MMDB / GeoSite lifecycle
 
 **Mixin Config → GEO Data Config → GeoData Lifecycle** offers automatic (default), local-only and core-managed modes. Automatic mode resolves the final composed profile, including Core Only, and prepares country MMDB, ASN MMDB and GeoSite only when configured or needed by GEO rules/DNS filters. An MRS rule-set reference is not a GeoSite database dependency. Overwrite flags control composition, not resource management.

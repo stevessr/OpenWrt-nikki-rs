@@ -431,15 +431,22 @@ const methods = {
 			if (svc) {
 				const raw = svc.read('all');
 				svc.close();
-				try {
+					try {
 					const data = json(raw);
 					const instances = data?.['nikki-rs']?.instances ?? {};
-					for (let key in instances) {
-						const inst = instances[key];
-						if (inst?.running === true) {
-							running = true;
-							pid = (inst.pid != null) ? `${inst.pid}` : null;
-							source = 'procd';
+					let core = instances?.['nikki-rs'];
+					if (core?.running === true) {
+						running = true;
+						pid = (core.pid != null) ? `${core.pid}` : null;
+						source = 'procd';
+					} else {
+						for (let key in instances) {
+							const inst = instances[key];
+							if (inst?.running === true) {
+								running = true;
+								pid = (inst.pid != null) ? `${inst.pid}` : null;
+								source = 'procd';
+							}
 						}
 					}
 				} catch (e) {

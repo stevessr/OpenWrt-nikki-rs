@@ -181,6 +181,15 @@ LuCI **服务 → Nikki RS → Advanced Config → Review configuration changes*
 - **不更改订阅文件、`mixin.tun_enabled` 或 `overrides/tun.yaml` 的保存值**。关闭 eBPF 并重新生成配置后，原有 TUN 设置继续生效。
 - 只影响生成的配置文件。切换开关后需要重新应用或重启 Nikki RS，才能影响正在运行的 clash-rs 进程。
 
+## eBPF 断网看门狗
+
+启用 eBPF 并开启看门狗后，Nikki RS 会在独立网络命名空间中通过 veth 接入 LAN，周期性模拟局域网客户端访问探测地址（默认 `http://223.5.5.5/`），验证 eBPF 数据面是否正常：
+
+- 连续失败达到阈值（默认 3 次，间隔 30 秒）时自动终止 clash-rs，由 procd 重新拉起并重新挂载 eBPF。
+- 在 `restart_window`（默认 1800 秒）内自动重启次数达到 `max_restarts`（默认 3 次）后，再次失败会设置 `nikki-rs.config.enabled=0` 并停止服务，避免无限重启；需要重新启用。
+- 配置位于 `nikki-rs.watchdog`，可在 LuCI **eBPF Config → eBPF Watchdog** 中修改；`probe_ip` 可选，默认在 /24 LAN 中自动选择空闲地址。
+- 仅当 eBPF 已启用且 `core_only=0` 时运行；非 /24 LAN 请显式设置 `probe_ip`。
+
 ## 历史规则覆写与并发保护
 
 现有 `overrides/rules.yaml` 可通过 **Advanced Config → Rules** 编辑，例如：
@@ -406,4 +415,3 @@ GitHub Actions 的 SubBoost Cortex-A53 footprint 工作流持续验证原生 aar
 ```
 
 更新文件后，需重新加载/重启 Nikki RS 才能确保内核的内存数据库已更新。更新锁被占用时返回 busy，不误报成功；若 SIGKILL 遗留锁，先确认记录 PID 已结束再手动清理，不能删除正在工作的锁。
-

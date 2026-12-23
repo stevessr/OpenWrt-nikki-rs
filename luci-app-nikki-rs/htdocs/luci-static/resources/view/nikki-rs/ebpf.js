@@ -40,6 +40,18 @@ return view.extend({
             uci.set('nikki-rs', 'ebpf', 'proxy_dst_ports', '21 22 80 110 143 194 443 465 853 993 995 8080 8443');
         }
 
+        if (!uci.get('nikki-rs', 'watchdog')) {
+            uci.add('nikki-rs', 'watchdog', 'watchdog');
+            uci.set('nikki-rs', 'watchdog', 'enabled', '1');
+            uci.set('nikki-rs', 'watchdog', 'interval', '30');
+            uci.set('nikki-rs', 'watchdog', 'timeout', '5');
+            uci.set('nikki-rs', 'watchdog', 'fail_threshold', '3');
+            uci.set('nikki-rs', 'watchdog', 'max_restarts', '3');
+            uci.set('nikki-rs', 'watchdog', 'restart_window', '1800');
+            uci.set('nikki-rs', 'watchdog', 'probe_url', 'http://223.5.5.5/');
+            uci.set('nikki-rs', 'watchdog', 'probe_ip', '');
+        }
+
         let m, s, o;
 
         m = new form.Map('nikki-rs');
@@ -173,6 +185,45 @@ return view.extend({
 
         o = s.taboption('wan', form.DynamicList, 'bypass_dst_ports', _('Bypass Destination Ports'), _('Destination ports to bypass directly (e.g. 123, 500, 4500).'));
         o.datatype = 'port';
+
+        s = m.section(form.NamedSection, 'watchdog', 'watchdog', _('eBPF Watchdog'));
+        s.tab('general', _('General'));
+
+        o = s.taboption('general', form.Flag, 'enabled', _('Enable'), _('When eBPF is enabled, probe LAN connectivity through a dedicated probe namespace. Restart clash-rs after repeated failures; disable Nikki RS when the restart limit is exceeded.'));
+        o.rmempty = false;
+
+        o = s.taboption('general', form.Value, 'interval', _('Probe Interval (seconds)'), _('Seconds between connectivity probes. Default 30.'));
+        o.datatype = 'range(5,3600)';
+        o.default = '30';
+        o.rmempty = false;
+
+        o = s.taboption('general', form.Value, 'timeout', _('Probe Timeout (seconds)'), _('Maximum time for each probe request. Default 5.'));
+        o.datatype = 'range(2,60)';
+        o.default = '5';
+        o.rmempty = false;
+
+        o = s.taboption('general', form.Value, 'fail_threshold', _('Failure Threshold'), _('Consecutive failed probes before restarting clash-rs. Default 3.'));
+        o.datatype = 'range(1,20)';
+        o.default = '3';
+        o.rmempty = false;
+
+        o = s.taboption('general', form.Value, 'max_restarts', _('Max Restarts'), _('Maximum automatic clash-rs restarts within the restart window; exceeding this disables Nikki RS. Default 3.'));
+        o.datatype = 'range(1,20)';
+        o.default = '3';
+        o.rmempty = false;
+
+        o = s.taboption('general', form.Value, 'restart_window', _('Restart Window (seconds)'), _('Restart attempts older than this window are forgotten. Default 1800.'));
+        o.datatype = 'range(60,86400)';
+        o.default = '1800';
+        o.rmempty = false;
+
+        o = s.taboption('general', form.Value, 'probe_url', _('Probe URL'), _('HTTP(S) URL checked through eBPF from the probe namespace. Default http://223.5.5.5/'));
+        o.default = 'http://223.5.5.5/';
+        o.rmempty = false;
+
+        o = s.taboption('general', form.Value, 'probe_ip', _('Probe IP (optional)'), _('Static IPv4 address for the probe veth. Leave empty to auto-select an unused address on a /24 LAN.'));
+        o.datatype = 'ip4addr';
+        o.rmempty = true;
 
         return m.render();
     }

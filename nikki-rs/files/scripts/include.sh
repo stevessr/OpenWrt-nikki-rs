@@ -28,6 +28,12 @@ STARTED_FLAG_PATH="$TEMP_DIR/started.flag"
 BRIDGE_NF_CALL_IPTABLES_FLAG_PATH="$TEMP_DIR/bridge_nf_call_iptables.flag"
 BRIDGE_NF_CALL_IP6TABLES_FLAG_PATH="$TEMP_DIR/bridge_nf_call_ip6tables.flag"
 
+# watchdog
+WATCHDOG_NETNS="nikki-rs-wd"
+WATCHDOG_VETH="nikki-wd0"
+WATCHDOG_PEER="nikki-wd1"
+WATCHDOG_STATE_PATH="$TEMP_DIR/watchdog.restarts"
+
 # ucode
 UCODE_DIR="$HOME_DIR/ucode"
 INCLUDE_UC="$UCODE_DIR/include.uc"
